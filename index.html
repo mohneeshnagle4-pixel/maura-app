@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M-AURA</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:24px 18px;min-height:100vh;
+ background:radial-gradient(circle at 50% 20%,#17265b,#080b19 60%,#03040a);
+ color:white;font-family:Arial,sans-serif
+}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:bold;letter-spacing:2px}
+.logo span{color:#4b9dff}
+.badge{border:1px solid #397aff;border-radius:20px;padding:7px 12px;color:#8bbcff;font-size:11px}
+.hero{text-align:center;margin-top:65px}
+.orb{
+ width:110px;height:110px;margin:auto;border-radius:50%;
+ display:grid;place-items:center;font-size:45px;font-weight:bold;
+ background:radial-gradient(circle,#314fbd,#111a46 65%);
+ border:2px solid #579aff;box-shadow:0 0 35px #246cff
+}
+h1{font-size:34px;letter-spacing:4px;margin-bottom:5px}
+.subtitle{color:#9baed0;font-size:13px}
+.search{
+ display:flex;margin:38px auto 12px;max-width:500px;
+ background:#151c32;border:1px solid #416dcb;border-radius:17px;padding:7px
+}
+.search input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:white;padding:12px 8px;font-size:14px}
+button{cursor:pointer;color:white}
+.search button{background:#2469ed;border:0;border-radius:12px;padding:0 16px}
+.mic{
+ display:block;margin:20px auto;width:75px;height:75px;
+ border:0;border-radius:50%;font-size:28px;
+ background:linear-gradient(135deg,#247cff,#8b42ff);
+ box-shadow:0 0 25px #376dff
+}
+#status{text-align:center;color:#8dbaff;font-size:13px;min-height:20px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;margin-top:35px}
+.card{background:linear-gradient(145deg,#18233e,#101426);border:1px solid #263c68;border-radius:17px;padding:20px 12px;text-align:center}
+.icon{font-size:25px}
+.card h3{font-size:15px;margin:10px 0 5px}
+.card p{font-size:11px;color:#9caaca;margin:0}
+.section{margin-top:30px;color:#9baed0;font-size:13px}
+.mode{display:flex;gap:10px;margin-top:12px}
+.mode button{flex:1;padding:16px 5px;border-radius:14px;background:#17264b;border:1px solid #3869ca;font-weight:bold}
+footer{text-align:center;margin-top:40px;color:#647596;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">M-<span>AURA</span></div>
+ <div class="badge">✦ AI ASSISTANT</div>
+</header>
+<div class="hero">
+ <div class="orb">M</div>
+ <h1>M-AURA</h1>
+ <div class="subtitle">Your Personal AI Universe</div>
+ <div class="search">
+  <input id="query" placeholder="Search anything...">
+  <button onclick="searchNow()">Search</button>
+ </div>
+ <button id="mic" class="mic" onclick="listen()">🎙</button>
+ <div id="msg" class="status">Hello! How can I help you?</div>
+</div>
+<div class="grid">
+ <div class="card" onclick="shortcut('https://www.youtube.com')">
+  <div class="icon">▶️</div><h3>YouTube</h3><p>Watch videos</p>
+ </div>
+ <div class="card" onclick="shortcut('https://duckduckgo.com/?iax=images&ia=images')">
+  <div class="icon">🖼️</div><h3>Images</h3><p>Explore images</p>
+ </div>
+ <div class="card" onclick="shortcut('https://duckduckgo.com/?q=documents')">
+  <div class="icon">📄</div><h3>Documents</h3><p>Find information</p>
+ </div>
+ <div class="card" onclick="shortcut('https://duckduckgo.com/?q=news')">
+  <div class="icon">🌐</div><h3>News</h3><p>Latest updates</p>
+ </div>
+</div>
+<div class="section">YOUR AI MODES</div>
+<div class="mode">
+ <button onclick="modeInfo('TALK')">💬 TALK</button>
+ <button onclick="modeInfo('ACTION')">⚡ ACTION</button>
+ <button onclick="modeInfo('AUTO')">🤖 AUTO</button>
+</div>
+<footer>M-AURA © 2026 · Made for the Future</footer>
+<script>
+function searchNow(){
+ let q=document.getElementById("query").value.trim();
+ if(!q)return;
+ document.getElementById("msg").innerText="Searching...";
+ location.href="https://html.duckduckgo.com/html/?q="+encodeURIComponent(q);
+}
+function shortcut(url){location.href=url}
+function modeInfo(mode){
+ document.getElementById("msg").innerText="M-AURA "+mode+" mode selected";
+}
+function listen(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){document.getElementById("msg").innerText="Voice recognition not supported";return}
+ const r=new R();r.lang="hi-IN";
+ document.getElementById("msg").innerText="Listening...";
+ r.onresult=function(e){
+  const t=e.results[0][0].transcript;
+  document.getElementById("query").value=t;
+  document.getElementById("msg").innerText="Command received";
+  searchNow();
+ };
+ r.onerror=function(){document.getElementById("msg").innerText="Voice error"};
+ r.start();
+}
+</script>
+<script src="/splash.js"></script>
+<script src="/extra.js"></script>
+</body>
+</html>
