@@ -133,11 +133,45 @@ public class MainActivity extends Activity implements RecognitionListener {
     new android.app.AlertDialog.Builder(this).setTitle("Gemini API key").setView(e)
       .setPositiveButton("Save", (d, w) -> getSharedPreferences("m", 0).edit().putString("k", e.getText().toString().trim()).apply()).show();
   }
+  ScrollView box;
+  ProgressBar ring;
+  void hideCard() { if (box != null) { ((FrameLayout) holder.getParent()).removeView(box); box = null; } }
+  void hideLoad() { if (ring != null) { ((FrameLayout) holder.getParent()).removeView(ring); ring = null; } }
+  void loading() {
+    hideLoad();
+    ring = new ProgressBar(this);
+    ring.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFF8B42FF));
+    ((FrameLayout) holder.getParent()).addView(ring, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+  }
+  void card(String text) {
+    hideCard();
+    float d = getResources().getDisplayMetrics().density;
+    int pad = (int) (20 * d);
+    TextView tv = new TextView(this);
+    tv.setText("✦ M-AURA\n\n" + text + "\n\n(tap karke band karein)");
+    tv.setTextColor(0xFFFFFFFF);
+    tv.setTextSize(18);
+    tv.setPadding(pad, pad, pad, pad);
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF17265B, 0xFF1A0B33});
+    g.setCornerRadius(22 * d);
+    g.setStroke((int) (2 * d), 0xFF8B42FF);
+    box = new ScrollView(this);
+    box.setBackground(g);
+    box.setElevation(16 * d);
+    box.addView(tv);
+    tv.setOnClickListener(v -> hideCard());
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+    lp.setMargins(pad, pad, pad, (int) (100 * d));
+    ((FrameLayout) holder.getParent()).addView(box, lp);
+    box.setAlpha(0f);
+    box.animate().alpha(1f).setDuration(500);
+  }
   void ai(String said) {
     String k = key();
+    loading();
     new Thread(() -> {
       try {
-        String q = "Turn this Hindi/Hinglish voice request into ONE browser command. Reply with the command only. Allowed: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, mic band, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send, none. N is a digit. Request: " + said;
+        String q = "Turn this Hindi/Hinglish voice request into ONE browser command. Reply with the command only. Allowed: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, mic band, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send, none. N is a digit. If it is a question asking for information, reply instead with ANSWER: followed by a short answer in simple Hindi, under 80 words. For live things like news, weather, prices or scores, use search WORDS. Request: " + said;
         JSONObject part = new JSONObject().put("text", q);
         JSONObject content = new JSONObject().put("parts", new org.json.JSONArray().put(part));
         JSONObject body = new JSONObject().put("contents", new org.json.JSONArray().put(content));
@@ -149,17 +183,18 @@ public class MainActivity extends Activity implements RecognitionListener {
         c.setRequestProperty("x-goog-api-key", k);
         c.getOutputStream().write(body.toString().getBytes("UTF-8"));
         int code = c.getResponseCode();
-        if (code != 200) { h.post(() -> msg("Gemini error " + code)); return; }
+        if (code != 200) { h.post(() -> { hideLoad(); msg("Gemini error " + code); }); return; }
         String res = new java.util.Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A").next();
         String out = new JSONObject(res).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();
-        h.post(() -> { if (confirm) return; fromAi = true; command(out); fromAi = false; });
-      } catch (Exception e) { h.post(() -> msg("Gemini se jawab nahi aaya")); }
+        h.post(() -> { hideLoad(); if (confirm) return; if (out.startsWith("ANSWER:")) { card(out.substring(7).trim()); return; } fromAi = true; command(out); fromAi = false; });
+      } catch (Exception e) { h.post(() -> { hideLoad(); msg("Gemini se jawab nahi aaya"); }); }
     }).start();
   }
 
   void command(String t) {
     String s = t.toLowerCase().trim().replace("कर दो", "करो").replace("हटा दो", "हटाओ");
     msg(t);
+    hideCard();
     if (confirm) {
       confirm = false;
       if (has(s, "हां", "हाँ", "haan", "yes", "यस"))
