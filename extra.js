@@ -51,3 +51,24 @@ if(sh&&n&&(s.indexOf("tab")>-1||s.indexOf("टैब")>-1)){
 var i=+n[0]-1;if(i<tabs.length){openT(i)}return}
 tabs[cur].q=t;saveT();prev2(t)};
 drawT();
+
+var prev3=go;
+go=function(t){
+if(t.length<20&&(/\d/.test(t)||/नए|नई|नया|न्यू|naya|new/i.test(t)))t=t.replace(/तब|टाइप|टेप/g,"टैब").replace(/नए|नई|न्यू/g,"नया");
+prev3(t)};
+document.body.style.paddingTop="80px";
+
+var on=false,rec;
+function say(m){document.getElementById("msg").textContent=m}
+function hear(){
+var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+rec=new R();rec.lang="hi-IN";
+rec.onresult=function(e){var t=e.results[0][0].transcript;
+if(/(माइक|mic).*(बंद|band|off)/i.test(t)){on=false;say("Mic off");return}
+document.getElementById("query").value=t;go(t)};
+rec.onerror=function(e){if(e.error=="not-allowed")on=false};
+rec.onend=function(){if(on)setTimeout(hear,400)};
+rec.start()}
+listen=function(){
+if(on){on=false;rec.stop();say("Mic off");return}
+on=true;say("Mic on");hear()};

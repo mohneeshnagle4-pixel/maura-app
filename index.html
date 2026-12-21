@@ -106,7 +106,7 @@ function listen(){
   const t=e.results[0][0].transcript;
   document.getElementById("query").value=t;
   document.getElementById("msg").innerText="Command received";
-  searchNow();
+  go(t);
  };
  r.onerror=function(){document.getElementById("msg").innerText="Voice error"};
  r.start();
