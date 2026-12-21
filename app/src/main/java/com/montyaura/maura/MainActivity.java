@@ -1,53 +1,189 @@
 package com.montyaura.maura;
 import android.Manifest;
 import android.app.Activity;
-import android.content.Intent;
+import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 import android.speech.*;
-import android.view.Gravity;
+import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import java.util.ArrayList;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity implements RecognitionListener {
-  WebView web;
+  static final String HOME = "file:///android_asset/index.html";
+  ArrayList<WebView> tabs = new ArrayList<>();
+  int cur = 0;
+  LinearLayout bar;
+  FrameLayout holder;
   Button mic;
   SpeechRecognizer sr;
-  boolean on = false;
+  boolean on = false, confirm = false;
   Handler h = new Handler(Looper.getMainLooper());
-  Runnable again = new Runnable() { public void run() { hear(); } };
+  Runnable again = () -> hear();
 
   protected void onCreate(Bundle b) {
     super.onCreate(b);
-    web = new WebView(this);
-    web.getSettings().setJavaScriptEnabled(true);
-    web.getSettings().setDomStorageEnabled(true);
-    web.setWebViewClient(new WebViewClient() {
-      public void onPageFinished(WebView v, String url) {
-        if (url.startsWith("file:")) js("document.getElementById('mic').style.display='none'");
-      }
-    });
-    web.setWebChromeClient(new WebChromeClient());
-    FrameLayout root = new FrameLayout(this);
-    root.addView(web);
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    HorizontalScrollView sc = new HorizontalScrollView(this);
+    bar = new LinearLayout(this);
+    sc.addView(bar);
+    root.addView(sc);
+    FrameLayout area = new FrameLayout(this);
+    holder = new FrameLayout(this);
+    area.addView(holder);
     mic = new Button(this);
     mic.setText("🎙");
-    mic.setTextSize(24);
-    int s = (int) (72 * getResources().getDisplayMetrics().density);
+    int s = (int) (68 * getResources().getDisplayMetrics().density);
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.RIGHT);
     p.setMargins(0, 0, s / 4, s / 4);
-    root.addView(mic, p);
+    area.addView(mic, p);
     mic.setOnClickListener(v -> toggle());
+    root.addView(area, new LinearLayout.LayoutParams(-1, 0, 1));
     setContentView(root);
     sr = SpeechRecognizer.createSpeechRecognizer(this);
     sr.setRecognitionListener(this);
-    web.loadUrl("file:///android_asset/index.html");
+    newTab(HOME);
   }
 
-  void js(String code) { web.evaluateJavascript(code, null); }
+  WebView web() { return tabs.get(cur); }
+  void newTab(String url) {
+    WebView w = new WebView(this);
+    w.getSettings().setJavaScriptEnabled(true);
+    w.getSettings().setDomStorageEnabled(true);
+    w.getSettings().setMediaPlaybackRequiresUserGesture(false);
+    w.setWebViewClient(new WebViewClient() {
+      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        String x = r.getUrl().toString();
+        return !(x.startsWith("http") || x.startsWith("file:"));
+      }
+      public void onPageFinished(WebView v, String u) {
+        if (!u.startsWith("file:")) return;
+        v.evaluateJavascript("document.getElementById('mic').style.display='none';document.querySelectorAll('body>div').forEach(function(d){if(d.style.position=='fixed')d.style.display='none'});document.body.style.paddingTop='24px';", null);
+        if (tabs.size() > 1) v.evaluateJavascript("var p=document.getElementById('sp');if(p)p.remove()", null);
+      }
+    });
+    w.setWebChromeClient(new WebChromeClient());
+    tabs.add(w);
+    holder.addView(w);
+    w.loadUrl(url);
+    show(tabs.size() - 1);
+  }
+  void show(int n) {
+    cur = n;
+    bar.removeAllViews();
+    for (int i = 0; i < tabs.size(); i++) {
+      final int k = i;
+      tabs.get(i).setVisibility(i == n ? View.VISIBLE : View.GONE);
+      Button t = new Button(this);
+      t.setText((i == n ? "● Tab " : "Tab ") + (i + 1));
+      t.setOnClickListener(v -> show(k));
+      bar.addView(t);
+    }
+  }
+  void close(int n) {
+    if (tabs.size() == 1) { web().loadUrl(HOME); return; }
+    WebView w = tabs.remove(n);
+    holder.removeView(w);
+    w.destroy();
+    show(Math.min(cur, tabs.size() - 1));
+  }
+
+  void js(String c) { web().evaluateJavascript(c, null); }
   void msg(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
+  boolean has(String s, String... keys) {
+    for (String k : keys) if (s.contains(k)) return true;
+    return false;
+  }
+  int num(String s) {
+    String[][] n = {{"1","एक","वन","one"},{"2","दो","टू","two"},{"3","तीन","थ्री","three"},{"4","चार","फोर","four"},{"5","पांच","फाइव","five"}};
+    for (String x : s.split(" "))
+      for (int i = 0; i < n.length; i++)
+        for (String y : n[i]) if (x.equals(y)) return i + 1;
+    return 0;
+  }
+  void swipe(float from, float to) {
+    WebView w = web();
+    float x = w.getWidth() / 2f, a = w.getHeight() * from, b = w.getHeight() * to;
+    long t = SystemClock.uptimeMillis();
+    for (int i = 0; i <= 10; i++) {
+      int act = i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+      MotionEvent e = MotionEvent.obtain(t, t + i * 16, act, x, a + (b - a) * i / 10, 0);
+      w.dispatchTouchEvent(e);
+      e.recycle();
+    }
+  }
+  void type(String text) {
+    js("(function(){var e=document.activeElement;if(!e||!e.matches('input,textarea,[contenteditable=true]'))e=document.querySelector('textarea,[contenteditable=true],input[type=text],input[type=search],input:not([type])');if(!e||e.type=='password')return;e.focus();document.execCommand('insertText',false," + JSONObject.quote(text) + ")})()");
+  }
+  void click(String name) {
+    js("(function(n){var a=document.querySelectorAll('a,button,[role=button],[role=tab],[role=link],input[type=submit]');for(var i=0;i<a.length;i++){var e=a[i],t=(e.innerText||e.getAttribute('aria-label')||e.value||'').toLowerCase();if(e.offsetParent&&t.indexOf(n)>-1){e.click();return}}})(" + JSONObject.quote(name) + ")");
+  }
+  void search(String q) { web().loadUrl("https://duckduckgo.com/?q=" + android.net.Uri.encode(q)); }
+
+  void command(String t) {
+    String s = t.toLowerCase().trim().replace("कर दो", "करो").replace("हटा दो", "हटाओ");
+    msg(t);
+    if (confirm) {
+      confirm = false;
+      if (has(s, "हां", "हाँ", "haan", "yes", "यस"))
+        js("(function(){var a=document.querySelectorAll('button,[role=button]');for(var i=0;i<a.length;i++){var e=a[i],x=(e.getAttribute('aria-label')||e.innerText||'').trim().toLowerCase();if(x=='send'||x=='भेजें'){e.click();return}}})()");
+      else msg("Nahi bheja");
+      return;
+    }
+    if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
+    for (String k : new String[]{"लिखो ", "likho ", "टाइप करो ", "type "})
+      if (s.startsWith(k)) { type(s.substring(k.length())); return; }
+    for (String k : new String[]{"सर्च करो ", "सर्च ", "search ", "खोजो "})
+      if (s.startsWith(k)) { search(s.substring(k.length())); return; }
+    for (String k : new String[]{" सर्च करो", " खोजो", " search"})
+      if (s.endsWith(k)) { search(s.substring(0, s.length() - k.length())); return; }
+    for (String k : new String[]{" पर क्लिक करो", " दबाओ", " dabao", " click"})
+      if (s.endsWith(k)) { click(s.substring(0, s.length() - k.length())); return; }
+    boolean home = String.valueOf(web().getUrl()).startsWith("file:");
+    if (s.length() < 28) {
+      boolean tab = has(s, "टैब", "टेब", "tab", "तब ");
+      boolean shut = has(s, "बंद", "band", "close", "हटाओ", "hatao", "क्लोज");
+      int n = num(s);
+      if (tab && shut) { close(n > 0 && n <= tabs.size() ? n - 1 : cur); return; }
+      if (tab && has(s, "नया", "नए", "नई", "new", "naya", "न्यू")) { if (tabs.size() < 5) newTab(HOME); return; }
+      if (tab && n > 0) { if (n <= tabs.size()) show(n - 1); else msg("Tab " + n + " nahi hai"); return; }
+      if (has(s, "वापस", "पीछे", "back", "बैक")) { if (web().canGoBack()) web().goBack(); return; }
+      if (has(s, "आगे", "forward")) { if (web().canGoForward()) web().goForward(); return; }
+      if (has(s, "रिफ्रेश", "refresh", "रीलोड")) { web().reload(); return; }
+      if (has(s, "होम", "home")) { web().loadUrl(HOME); return; }
+      if (has(s, "नीचे", "niche", "down")) { swipe(0.7f, 0.3f); return; }
+      if (has(s, "ऊपर", "upar")) { swipe(0.3f, 0.7f); return; }
+      if (has(s, "अगला", "next", "नेक्स्ट")) { swipe(0.85f, 0.1f); return; }
+      if (has(s, "पिछला", "previous")) { swipe(0.15f, 0.9f); return; }
+      if (has(s, "शॉर्ट", "short")) { web().loadUrl("https://m.youtube.com/shorts"); return; }
+      if (has(s, "रील", "reel")) { web().loadUrl("https://www.instagram.com/reels/"); return; }
+      if (has(s, "यूट्यूब", "youtube")) { web().loadUrl("https://m.youtube.com"); return; }
+      if (has(s, "इंस्टा", "insta")) { web().loadUrl("https://www.instagram.com"); return; }
+      if (has(s, "गूगल", "google")) { web().loadUrl("https://www.google.com"); return; }
+      if (has(s, "पॉज", "pause")) { js("var v=document.querySelector('video');if(v)v.pause()"); return; }
+      if (has(s, "चलाओ", "play", "प्ले")) { js("var v=document.querySelector('video');if(v){v.muted=false;v.play()}"); return; }
+      if (has(s, "बड़ा", "zoom in")) { web().zoomBy(1.25f); return; }
+      if (has(s, "छोटा", "zoom out")) { web().zoomBy(0.8f); return; }
+      ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+      if (has(s, "कॉपी", "copy")) {
+        web().evaluateJavascript("String(getSelection())||location.href", r -> {
+          try { cm.setPrimaryClip(ClipData.newPlainText("m", new org.json.JSONArray("[" + r + "]").getString(0))); msg("Copy ho gaya"); } catch (Exception e) {}
+        });
+        return;
+      }
+      if (has(s, "पेस्ट", "paste")) {
+        if (cm.hasPrimaryClip()) type(String.valueOf(cm.getPrimaryClip().getItemAt(0).getText()));
+        return;
+      }
+      if (has(s, "भेजो", "send", "सेंड")) { confirm = true; msg("Bhejun? Haan boliye"); return; }
+      if (home && has(s, "पढ़ाई", "padhai", "study")) { js("setMode('padhai')"); return; }
+      if (home && has(s, "चिल", "chill")) { js("setMode('chill')"); return; }
+    }
+    search(t);
+  }
 
   void toggle() {
     if (on) { stop(); return; }
@@ -64,6 +200,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void stop() {
     on = false;
+    confirm = false;
     h.removeCallbacks(again);
     sr.cancel();
     mic.setText("🎙");
@@ -78,31 +215,12 @@ public class MainActivity extends Activity implements RecognitionListener {
     sr.startListening(i);
   }
   void next() { h.removeCallbacks(again); if (on) h.postDelayed(again, 700); }
-
-  void command(String t) {
-    String s = t.toLowerCase();
-    boolean sh = s.length() < 20;
-    msg(t);
-    if (s.matches(".*(माइक|mic|मैक).*(बंद|band|off|ऑफ).*")) stop();
-    else if (sh && s.matches(".*(वापस|पीछे|back|बैक).*")) { if (web.canGoBack()) web.goBack(); }
-    else if (sh && s.matches(".*(होम|home).*")) web.loadUrl("file:///android_asset/index.html");
-    else if (sh && s.matches(".*(नीचे|niche|down).*")) js("window.scrollBy(0,innerHeight*0.8)");
-    else if (sh && s.matches(".*(ऊपर|upar).*")) js("window.scrollBy(0,-innerHeight*0.8)");
-    else if (sh && s.matches(".*(शॉर्ट|short).*")) web.loadUrl("https://m.youtube.com/shorts");
-    else if (sh && s.matches(".*(रील|reel).*")) web.loadUrl("https://www.instagram.com/reels/");
-    else if (sh && s.matches(".*(यूट्यूब|youtube).*")) web.loadUrl("https://m.youtube.com");
-    else if (web.getUrl().startsWith("file:")) js("go(" + JSONObject.quote(t) + ")");
-    else web.loadUrl("https://duckduckgo.com/?q=" + android.net.Uri.encode(t));
-  }
-
   public void onResults(Bundle b) {
     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
     if (r != null && !r.isEmpty()) command(r.get(0));
     next();
   }
-  public void onError(int e) {
-    if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) stop(); else next();
-  }
+  public void onError(int e) { if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) stop(); else next(); }
   public void onReadyForSpeech(Bundle b) {}
   public void onBeginningOfSpeech() {}
   public void onRmsChanged(float v) {}
@@ -110,10 +228,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onEndOfSpeech() {}
   public void onPartialResults(Bundle b) {}
   public void onEvent(int t, Bundle b) {}
-
   protected void onPause() { super.onPause(); if (on) stop(); }
   protected void onDestroy() { sr.destroy(); super.onDestroy(); }
-  public void onBackPressed() {
-    if (web.canGoBack()) web.goBack(); else super.onBackPressed();
-  }
+  public void onBackPressed() { if (web().canGoBack()) web().goBack(); else super.onBackPressed(); }
 }
