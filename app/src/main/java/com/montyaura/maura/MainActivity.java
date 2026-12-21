@@ -40,6 +40,14 @@ public class MainActivity extends Activity implements RecognitionListener {
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.RIGHT);
     p.setMargins(0, 0, s / 4, s / 4);
     area.addView(mic, p);
+    Button cloud = new Button(this);
+    cloud.setText("☁️");
+    cloud.setTextSize(24);
+    cloud.setBackground(glow(0xFF247CFF, 0xFF8B42FF, 999f));
+    FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.LEFT);
+    cp.setMargins(s / 4, 0, 0, s / 4);
+    area.addView(cloud, cp);
+    cloud.setOnClickListener(v -> openTalk());
     mic.setOnClickListener(v -> toggle());
     mic.setOnLongClickListener(v -> { askKey(); return true; });
     mic.setTextSize(24);
@@ -54,6 +62,16 @@ public class MainActivity extends Activity implements RecognitionListener {
     newTab(HOME);
   }
 
+  Talk talk;
+  void openTalk() {
+    if (on) stop();
+    if (key().isEmpty()) { askKey(); return; }
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+      return;
+    }
+    talk = new Talk(this);
+  }
   WebView web() { return tabs.get(cur); }
   void newTab(String url) {
     WebView w = new WebView(this);
@@ -336,7 +354,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onEndOfSpeech() {}
   public void onPartialResults(Bundle b) {}
   public void onEvent(int t, Bundle b) {}
-  protected void onPause() { super.onPause(); if (on) stop(); }
+  protected void onPause() { super.onPause(); if (talk != null) talk.end(); if (on) stop(); }
   protected void onDestroy() { sr.destroy(); super.onDestroy(); }
   public void onBackPressed() { if (web().canGoBack()) web().goBack(); else super.onBackPressed(); }
 }
