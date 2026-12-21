@@ -41,6 +41,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     p.setMargins(0, 0, s / 4, s / 4);
     area.addView(mic, p);
     mic.setOnClickListener(v -> toggle());
+    mic.setOnLongClickListener(v -> { askKey(); return true; });
     root.addView(area, new LinearLayout.LayoutParams(-1, 0, 1));
     setContentView(root);
     sr = SpeechRecognizer.createSpeechRecognizer(this);
@@ -123,6 +124,39 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void search(String q) { web().loadUrl("https://duckduckgo.com/?q=" + android.net.Uri.encode(q)); }
 
+  boolean fromAi = false;
+  String key() { return getSharedPreferences("m", 0).getString("k", ""); }
+  void askKey() {
+    if (on) stop();
+    EditText e = new EditText(this);
+    e.setInputType(129);
+    new android.app.AlertDialog.Builder(this).setTitle("Gemini API key").setView(e)
+      .setPositiveButton("Save", (d, w) -> getSharedPreferences("m", 0).edit().putString("k", e.getText().toString().trim()).apply()).show();
+  }
+  void ai(String said) {
+    String k = key();
+    new Thread(() -> {
+      try {
+        String q = "Turn this Hindi/Hinglish voice request into ONE browser command. Reply with the command only. Allowed: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, mic band, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send, none. N is a digit. Request: " + said;
+        JSONObject part = new JSONObject().put("text", q);
+        JSONObject content = new JSONObject().put("parts", new org.json.JSONArray().put(part));
+        JSONObject body = new JSONObject().put("contents", new org.json.JSONArray().put(content));
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("x-goog-api-key", k);
+        c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+        int code = c.getResponseCode();
+        if (code != 200) { h.post(() -> msg("Gemini error " + code)); return; }
+        String res = new java.util.Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+        String out = new JSONObject(res).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();
+        h.post(() -> { if (confirm) return; fromAi = true; command(out); fromAi = false; });
+      } catch (Exception e) { h.post(() -> msg("Gemini se jawab nahi aaya")); }
+    }).start();
+  }
+
   void command(String t) {
     String s = t.toLowerCase().trim().replace("कर दो", "करो").replace("हटा दो", "हटाओ");
     msg(t);
@@ -134,6 +168,10 @@ public class MainActivity extends Activity implements RecognitionListener {
       return;
     }
     if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
+    if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
+    if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
+    boolean writing = s.startsWith("लिखो ") || s.startsWith("likho ") || s.startsWith("टाइप करो ") || s.startsWith("type ");
+    if (!fromAi && !writing && !key().isEmpty() && s.split("\\s+").length > 3) { ai(t); return; }
     for (String k : new String[]{"लिखो ", "likho ", "टाइप करो ", "type "})
       if (s.startsWith(k)) { type(s.substring(k.length())); return; }
     for (String k : new String[]{"सर्च करो ", "सर्च ", "search ", "खोजो "})
@@ -182,7 +220,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       if (home && has(s, "पढ़ाई", "padhai", "study")) { js("setMode('padhai')"); return; }
       if (home && has(s, "चिल", "chill")) { js("setMode('chill')"); return; }
     }
-    search(t);
+    if (!fromAi && !key().isEmpty()) ai(t); else search(t);
   }
 
   void toggle() {
