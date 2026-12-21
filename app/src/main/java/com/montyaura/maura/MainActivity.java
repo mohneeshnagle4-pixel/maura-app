@@ -42,6 +42,11 @@ public class MainActivity extends Activity implements RecognitionListener {
     area.addView(mic, p);
     mic.setOnClickListener(v -> toggle());
     mic.setOnLongClickListener(v -> { askKey(); return true; });
+    mic.setTextSize(24);
+    mic.setStateListAnimator(null);
+    mic.setElevation(20);
+    pulse(false);
+    root.setBackgroundColor(0xFF080B19);
     root.addView(area, new LinearLayout.LayoutParams(-1, 0, 1));
     setContentView(root);
     sr = SpeechRecognizer.createSpeechRecognizer(this);
@@ -71,6 +76,28 @@ public class MainActivity extends Activity implements RecognitionListener {
     holder.addView(w);
     w.loadUrl(url);
     show(tabs.size() - 1);
+    View nt = bar.getChildAt(cur);
+    nt.setTranslationX(300);
+    nt.animate().translationX(0).setDuration(400);
+  }
+  android.animation.ObjectAnimator beat;
+  android.graphics.drawable.GradientDrawable glow(int a, int b, float radius) {
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{a, b});
+    g.setCornerRadius(radius);
+    g.setStroke(4, 0xFFB026FF);
+    return g;
+  }
+  void pulse(boolean go) {
+    if (beat != null) beat.cancel();
+    mic.setScaleX(1f);
+    mic.setScaleY(1f);
+    mic.setBackground(go ? glow(0xFFFF2BD6, 0xFF8B42FF, 999f) : glow(0xFF247CFF, 0xFF8B42FF, 999f));
+    if (!go) return;
+    beat = android.animation.ObjectAnimator.ofPropertyValuesHolder(mic, android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.18f), android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.18f));
+    beat.setDuration(600);
+    beat.setRepeatCount(-1);
+    beat.setRepeatMode(2);
+    beat.start();
   }
   void show(int n) {
     cur = n;
@@ -81,7 +108,13 @@ public class MainActivity extends Activity implements RecognitionListener {
       Button t = new Button(this);
       t.setText((i == n ? "● Tab " : "Tab ") + (i + 1));
       t.setOnClickListener(v -> show(k));
-      bar.addView(t);
+      t.setTextColor(0xFFFFFFFF);
+      t.setAllCaps(false);
+      t.setStateListAnimator(null);
+      t.setBackground(i == n ? glow(0xFF7C2BFF, 0xFFB026FF, 40f) : glow(0xFF18233E, 0xFF101426, 40f));
+      LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(-2, -2);
+      q.setMargins(12, 12, 4, 12);
+      bar.addView(t, q);
     }
   }
   void close(int n) {
@@ -266,6 +299,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     }
     on = true;
     mic.setText("⏹");
+    pulse(true);
     hear();
   }
   public void onRequestPermissionsResult(int c, String[] p, int[] r) {
@@ -277,6 +311,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     h.removeCallbacks(again);
     sr.cancel();
     mic.setText("🎙");
+    pulse(false);
     msg("Mic off");
   }
   void hear() {
@@ -287,7 +322,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     sr.cancel();
     sr.startListening(i);
   }
-  void next() { h.removeCallbacks(again); if (on) h.postDelayed(again, 700); }
+  void next() { h.removeCallbacks(again); if (on) h.postDelayed(again, 250); }
   public void onResults(Bundle b) {
     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
     if (r != null && !r.isEmpty()) command(r.get(0));
