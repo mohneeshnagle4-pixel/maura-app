@@ -79,7 +79,10 @@ public class MainActivity extends Activity implements RecognitionListener {
         return !(x.startsWith("http") || x.startsWith("file:"));
       }
       public void onPageFinished(WebView v, String u) {
-        if (!u.startsWith("file:")) return;
+        if (!u.startsWith("file:")) {
+          if (isDesk(v)) v.evaluateJavascript("var m=document.querySelector('meta[name=viewport]');if(m)m.content='width=1280'", null);
+          return;
+        }
         v.evaluateJavascript("document.getElementById('mic').style.display='none';document.querySelectorAll('body>div').forEach(function(d){if(d.style.position=='fixed')d.style.display='none'});document.body.style.paddingTop='24px';", null);
         if (tabs.size() > 1) v.evaluateJavascript("var p=document.getElementById('sp');if(p)p.remove()", null);
       }
@@ -125,7 +128,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     beat.setRepeatMode(2);
     beat.start();
   }
-  static final int MAX = 6;
+  static final int MAX = 10;
   int px(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
   String title(int i) {
     WebView w = tabs.get(i);
@@ -187,6 +190,35 @@ public class MainActivity extends Activity implements RecognitionListener {
     LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(px(40), px(40));
     ap.setMargins(px(6), 0, px(6), 0);
     bar.addView(add, ap);
+    Button dk = new Button(this);
+    dk.setText("🖥");
+    dk.setTextSize(16);
+    dk.setStateListAnimator(null);
+    dk.setPadding(0, 0, 0, 0);
+    dk.setBackground(isDesk(web()) ? glow(0xFFFF2BD6, 0xFF8B42FF, 999f) : glow(0xFF18233E, 0xFF101426, 999f));
+    dk.setOnClickListener(v -> desktop());
+    LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(px(40), px(40));
+    dp.setMargins(0, 0, px(6), 0);
+    bar.addView(dk, dp);
+  }
+  String deskUa() {
+    return WebSettings.getDefaultUserAgent(this).replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace("Version/4.0 ", "").replace("Mobile ", "");
+  }
+  boolean isDesk(WebView w) { return deskUa().equals(w.getSettings().getUserAgentString()); }
+  void desktop() {
+    WebView w = web();
+    boolean go = !isDesk(w);
+    WebSettings st = w.getSettings();
+    st.setUserAgentString(go ? deskUa() : null);
+    st.setUseWideViewPort(go);
+    st.setLoadWithOverviewMode(go);
+    st.setBuiltInZoomControls(true);
+    st.setDisplayZoomControls(false);
+    String u = String.valueOf(w.getUrl());
+    if (go && u.contains("//m.youtube.com")) w.loadUrl(u.replace("//m.youtube.com", "//www.youtube.com"));
+    else w.reload();
+    drawBar(false);
+    msg(go ? "Desktop mode ON" : "Desktop mode OFF");
   }
   void close(int n) {
     if (tabs.size() == 1) { web().loadUrl(HOME); return; }
@@ -309,6 +341,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
     if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
+    if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
     boolean writing = s.startsWith("लिखो ") || s.startsWith("likho ") || s.startsWith("टाइप करो ") || s.startsWith("type ");
     if (!fromAi && !writing && !key().isEmpty() && s.split("\\s+").length > 3) { ai(t); return; }
     for (String k : new String[]{"लिखो ", "likho ", "टाइप करो ", "type "})
