@@ -1,6 +1,9 @@
 package com.montyaura.maura;
 import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.*;
+import android.media.AudioManager;
 import android.os.*;
 import android.speech.*;
 import android.speech.tts.*;
@@ -10,13 +13,52 @@ import java.util.ArrayList;
 import org.json.*;
 
 class Talk implements RecognitionListener {
+  static final String MODEL = "gemini-3.5-flash-lite";
+
+  // Glowing circle (like voice mode): breathes when idle, pulses with your voice
+  static class Orb extends View {
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    int mode = 0; // 0 idle, 1 listening, 2 thinking, 3 speaking
+    float level = 0, shown = 0;
+    final long t0 = SystemClock.uptimeMillis();
+    Orb(Context c) { super(c); }
+    void setLevel(float rms) { level = Math.max(0f, Math.min(1f, (rms + 2f) / 12f)); }
+    @Override protected void onDraw(Canvas c) {
+      float t = (SystemClock.uptimeMillis() - t0) / 1000f;
+      float cx = getWidth() / 2f, cy = getHeight() / 2f;
+      float base = Math.min(getWidth(), getHeight()) * 0.18f;
+      float target;
+      if (mode == 1) target = level;
+      else if (mode == 3) target = 0.35f + 0.35f * (float) Math.abs(Math.sin(t * 5));
+      else if (mode == 2) target = 0.3f + 0.2f * (float) Math.sin(t * 3);
+      else target = 0.12f + 0.1f * (float) Math.sin(t * 1.5);
+      shown += (target - shown) * 0.2f;
+      int col = mode == 2 ? 0xFFB026FF : mode == 3 ? 0xFF8B42FF : 0xFF247CFF;
+      int rgb = col & 0x00FFFFFF;
+      float r = base * (1f + 0.35f * shown);
+      float glow = r * 1.9f;
+      p.setShader(new RadialGradient(cx, cy, glow,
+          new int[]{rgb | 0x99000000, rgb | 0x33000000, 0x00000000},
+          new float[]{0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, glow, p);
+      p.setShader(new RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * 1.3f,
+          new int[]{0xFFFFFFFF, col, 0xFF3B1AA8},
+          new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, r, p);
+      p.setShader(null);
+      postInvalidateOnAnimation();
+    }
+  }
+
   final MainActivity m;
   final Handler h = new Handler(Looper.getMainLooper());
   final Runnable again = () -> listen();
+  final AudioManager am;
   Dialog dlg;
   SpeechRecognizer sr;
   TextToSpeech tts;
   TextView status;
+  Orb orb;
   LinearLayout chat;
   ScrollView scroll;
   JSONArray history = new JSONArray();
@@ -25,25 +67,39 @@ class Talk implements RecognitionListener {
 
   int dp(int v) { return (int) (v * m.getResources().getDisplayMetrics().density); }
 
+  void mute(boolean on) {
+    int cmd = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
+    try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, cmd, 0); } catch (Exception e) {}
+    try { am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, cmd, 0); } catch (Exception e) {}
+    try { am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, cmd, 0); } catch (Exception e) {}
+  }
+
   Talk(MainActivity a) {
     m = a;
+    am = (AudioManager) m.getSystemService(Context.AUDIO_SERVICE);
     LinearLayout root = new LinearLayout(m);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setBackgroundColor(0xFF080B19);
     root.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+    orb = new Orb(m);
+    orb.setOnClickListener(v -> interrupt());
+    root.addView(orb, new LinearLayout.LayoutParams(-1, dp(240)));
+
     status = new TextView(m);
-    status.setTextColor(0xFFFFFFFF);
-    status.setTextSize(20);
+    status.setTextColor(0xFFC9D4FF);
+    status.setTextSize(16);
     status.setGravity(Gravity.CENTER);
-    status.setBackground(m.glow(0xFF247CFF, 0xFF8B42FF, dp(40)));
-    status.setOnClickListener(v -> interrupt());
-    root.addView(status, new LinearLayout.LayoutParams(-1, dp(120)));
+    status.setPadding(dp(8), 0, dp(8), dp(8));
+    root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+
     scroll = new ScrollView(m);
     chat = new LinearLayout(m);
     chat.setOrientation(LinearLayout.VERTICAL);
     scroll.addView(chat);
     scroll.setVisibility(View.INVISIBLE);
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
     LinearLayout row = new LinearLayout(m);
     EditText input = new EditText(m);
     input.setHint("Yahan type karein");
@@ -61,6 +117,7 @@ class Talk implements RecognitionListener {
     });
     row.addView(send);
     root.addView(row);
+
     Button endBtn = new Button(m);
     endBtn.setText("Call band");
     endBtn.setTextColor(0xFFFFFFFF);
@@ -78,13 +135,15 @@ class Talk implements RecognitionListener {
     sr = SpeechRecognizer.createSpeechRecognizer(m);
     sr.setRecognitionListener(this);
     tts = new TextToSpeech(m, code -> {
-      if (code == TextToSpeech.SUCCESS) tts.setLanguage(new java.util.Locale("hi", "IN"));
-      else m.msg("Awaaz engine nahi chala");
+      if (code == TextToSpeech.SUCCESS) {
+        tts.setLanguage(new java.util.Locale("hi", "IN"));
+        tts.setSpeechRate(1.05f);
+      } else m.msg("Awaaz engine nahi chala");
     });
     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
       public void onStart(String id) {}
-      public void onDone(String id) { h.post(() -> resume()); }
-      public void onError(String id) { h.post(() -> resume()); }
+      public void onDone(String id) { h.post(() -> resume(400)); }
+      public void onError(String id) { h.post(() -> resume(400)); }
     });
     listen();
   }
@@ -92,22 +151,28 @@ class Talk implements RecognitionListener {
   void listen() {
     h.removeCallbacks(again);
     if (closed || busy || tts.isSpeaking()) return;
-    status.setText("🎙 Sun raha hoon...");
+    orb.mode = 1;
+    status.setText("Sun raha hoon...");
+    mute(true); // no start/stop beep
     Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
     sr.cancel();
     sr.startListening(i);
   }
-  void resume() {
+  void resume(int ms) {
     h.removeCallbacks(again);
-    if (!closed) h.postDelayed(again, 400);
+    if (!closed) h.postDelayed(again, ms);
   }
   void interrupt() {
     if (busy) return;
     tts.stop();
     sr.cancel();
-    resume();
+    resume(300);
   }
 
   void bubble(String text, boolean mine) {
@@ -130,7 +195,9 @@ class Talk implements RecognitionListener {
     busy = true;
     h.removeCallbacks(again);
     sr.cancel();
-    status.setText("✦ Soch raha hoon...");
+    mute(false);
+    orb.mode = 2;
+    status.setText("Soch raha hoon...");
     final int mine = ++turn;
     String k = m.key();
     new Thread(() -> {
@@ -141,8 +208,9 @@ class Talk implements RecognitionListener {
         for (int i = Math.max(0, history.length() - 12); i < history.length(); i++) all.put(history.get(i));
         all.put(user);
         JSONObject rules = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "You are M-AURA, a voice assistant on a call. Reply in simple Hindi or Hinglish, matching the user, in at most 3 short sentences. No markdown or emoji. You cannot do phone actions or see live news, weather or prices here; say so instead of pretending.")));
-        JSONObject body = new JSONObject().put("system_instruction", rules).put("contents", all);
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection();
+        JSONObject cfg = new JSONObject().put("maxOutputTokens", 160).put("temperature", 0.6);
+        JSONObject body = new JSONObject().put("system_instruction", rules).put("contents", all).put("generationConfig", cfg);
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(20000);
         c.setDoOutput(true);
@@ -157,15 +225,19 @@ class Talk implements RecognitionListener {
           history.put(user);
           history.put(new JSONObject().put("role", "model").put("parts", new JSONArray().put(new JSONObject().put("text", out))));
         }
-      } catch (Exception e) {}
+      } catch (Exception e) {
+        err = "Error: " + e.getClass().getSimpleName();
+      }
       final String reply = out, problem = err;
       h.post(() -> {
         if (closed || mine != turn) return;
         busy = false;
         String text = reply != null ? reply : problem;
         bubble(text, false);
-        status.setText("🔊 Bol raha hoon (rokne ke liye tap)");
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume();
+        orb.mode = 3;
+        status.setText("Bol raha hoon (rokne ke liye circle tap karein)");
+        mute(false);
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(400);
       });
     }).start();
   }
@@ -174,6 +246,7 @@ class Talk implements RecognitionListener {
     if (closed) return;
     closed = true;
     h.removeCallbacks(again);
+    mute(false);
     sr.destroy();
     tts.stop();
     tts.shutdown();
@@ -183,20 +256,24 @@ class Talk implements RecognitionListener {
 
   public void onResults(Bundle b) {
     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-    if (closed || busy || r == null || r.isEmpty()) { resume(); return; }
+    if (closed || busy || r == null || r.isEmpty()) { resume(300); return; }
     String t = r.get(0), l = t.toLowerCase();
     if (l.contains("कॉल बंद") || l.contains("call band") || l.contains("call बंद")) { end(); return; }
     ask(t);
   }
-  public void onError(int e) {
-    if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) end();
-    else if (!busy) resume();
+  public void onPartialResults(Bundle b) {
+    ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+    if (!closed && !busy && r != null && !r.isEmpty()) status.setText(r.get(0));
   }
+  public void onError(int e) {
+    if (closed) return;
+    if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) end();
+    else if (!busy) resume(e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 300);
+  }
+  public void onRmsChanged(float v) { orb.setLevel(v); }
   public void onReadyForSpeech(Bundle b) {}
   public void onBeginningOfSpeech() {}
-  public void onRmsChanged(float v) {}
   public void onBufferReceived(byte[] b) {}
   public void onEndOfSpeech() {}
-  public void onPartialResults(Bundle b) {}
   public void onEvent(int t, Bundle b) {}
 }
