@@ -272,6 +272,7 @@ class Talk implements RecognitionListener {
     if (closed || busy || r == null || r.isEmpty()) { resume(300); return; }
     String t = r.get(0), l = t.toLowerCase();
     if (l.contains("कॉल बंद") || l.contains("call band") || l.contains("call बंद")) { end(); return; }
+    if (l.startsWith("sky ")) { dlg.hide(); m.sky().start(t.substring(4)); return; }
     if (m.confirm) { m.command(t); resume(300); return; }
     ask(t);
   }
