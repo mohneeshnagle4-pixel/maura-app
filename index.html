@@ -69,13 +69,13 @@ footer{text-align:center;margin-top:40px;color:#647596;font-size:11px}
  <div class="card" onclick="shortcut('https://www.youtube.com')">
   <div class="icon">▶️</div><h3>YouTube</h3><p>Watch videos</p>
  </div>
- <div class="card" onclick="shortcut('https://duckduckgo.com/?iax=images&ia=images')">
+ <div class="card" onclick="shortcut('https://www.google.com/search?tbm=isch&q=images')">
   <div class="icon">🖼️</div><h3>Images</h3><p>Explore images</p>
  </div>
- <div class="card" onclick="shortcut('https://duckduckgo.com/?q=documents')">
+ <div class="card" onclick="shortcut('https://www.google.com/search?q=documents')">
   <div class="icon">📄</div><h3>Documents</h3><p>Find information</p>
  </div>
- <div class="card" onclick="shortcut('https://duckduckgo.com/?q=news')">
+ <div class="card" onclick="shortcut('https://www.google.com/search?q=news')">
   <div class="icon">🌐</div><h3>News</h3><p>Latest updates</p>
  </div>
 </div>
@@ -91,7 +91,7 @@ function searchNow(){
  let q=document.getElementById("query").value.trim();
  if(!q)return;
  document.getElementById("msg").innerText="Searching...";
- location.href="https://html.duckduckgo.com/html/?q="+encodeURIComponent(q);
+ location.href="https://www.google.com/search?q="+encodeURIComponent(q);
 }
 function shortcut(url){location.href=url}
 function modeInfo(mode){
