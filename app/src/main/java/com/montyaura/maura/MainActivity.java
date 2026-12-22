@@ -32,6 +32,43 @@ public class MainActivity extends Activity implements RecognitionListener {
     sc.setBackgroundColor(0xFF0B1024);
     sc.setHorizontalScrollBarEnabled(false);
     sc.addView(bar);
+    LinearLayout nav = new LinearLayout(this);
+    nav.setOrientation(LinearLayout.HORIZONTAL);
+    nav.setGravity(Gravity.CENTER_VERTICAL);
+    nav.setBackgroundColor(0xFF0B1024);
+    nav.setPadding(px(6), px(4), px(6), px(4));
+    String[][] nb = {{"◀", "back"}, {"▶", "fwd"}, {"⟳", "reload"}};
+    for (String[] b2 : nb) {
+      Button nbtn = new Button(this);
+      nbtn.setText(b2[0]);
+      nbtn.setTextColor(0xFFFFFFFF);
+      nbtn.setTextSize(16);
+      nbtn.setAllCaps(false);
+      nbtn.setStateListAnimator(null);
+      nbtn.setPadding(0, 0, 0, 0);
+      nbtn.setBackground(glow(0xFF18233E, 0xFF101426, px(18)));
+      nbtn.setOnClickListener(v -> {
+        if (b2[1].equals("back")) { if (web().canGoBack()) web().goBack(); }
+        else if (b2[1].equals("fwd")) { if (web().canGoForward()) web().goForward(); }
+        else web().reload();
+      });
+      nav.addView(nbtn, new LinearLayout.LayoutParams(px(40), px(40)));
+    }
+    urlBar = new EditText(this);
+    urlBar.setHint("URL ya search likhiye");
+    urlBar.setSingleLine(true);
+    urlBar.setTextColor(0xFFFFFFFF);
+    urlBar.setHintTextColor(0xFF8890B0);
+    urlBar.setTextSize(14);
+    urlBar.setPadding(px(12), 0, px(12), 0);
+    urlBar.setBackground(glow(0xFF18233E, 0xFF101426, px(18)));
+    urlBar.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+    urlBar.setOnEditorActionListener((tv, actionId, ev) -> {
+      go(urlBar.getText().toString());
+      return true;
+    });
+    nav.addView(urlBar, new LinearLayout.LayoutParams(0, px(40), 1));
+    root.addView(nav);
     root.addView(sc);
     FrameLayout area = new FrameLayout(this);
     holder = new FrameLayout(this);
@@ -67,7 +104,24 @@ public class MainActivity extends Activity implements RecognitionListener {
     }
     talk = new Talk(this);
   }
+  EditText urlBar;
   WebView web() { return tabs.get(cur); }
+  void go(String in) {
+    String t = in.trim();
+    if (t.isEmpty()) return;
+    String u;
+    if (t.startsWith("http://") || t.startsWith("https://")) u = t;
+    else if (t.contains(".") && !t.contains(" ")) u = "https://" + t;
+    else { search(t); hideKeyboard(); return; }
+    web().loadUrl(u);
+    hideKeyboard();
+  }
+  void hideKeyboard() {
+    android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+    if (imm != null && urlBar != null) imm.hideSoftInputFromWindow(urlBar.getWindowToken(), 0);
+    if (urlBar != null) urlBar.clearFocus();
+  }
+  int px2(int v) { return px(v); }
   void newTab(String url) {
     WebView w = new WebView(this);
     w.getSettings().setJavaScriptEnabled(true);
@@ -89,6 +143,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     });
     w.setWebChromeClient(new WebChromeClient() {
       public void onReceivedTitle(WebView v, String t) { v.setTag(t); drawBar(false); }
+      public void onProgressChanged(WebView v, int p) { if (v == web() && urlBar != null && !urlBar.hasFocus()) { String cu = String.valueOf(v.getUrl()); urlBar.setText(cu.startsWith("file:") ? "" : cu); } }
     });
     tabs.add(w);
     holder.addView(w);
@@ -139,6 +194,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void show(int n) {
     cur = n;
+    if (urlBar != null) { String cu = String.valueOf(web().getUrl()); urlBar.setText(cu.startsWith("file:") ? "" : cu); }
     for (int i = 0; i < tabs.size(); i++) tabs.get(i).setVisibility(i == n ? View.VISIBLE : View.GONE);
     drawBar(true);
   }
