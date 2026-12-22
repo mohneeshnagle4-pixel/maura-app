@@ -54,6 +54,16 @@ public class MainActivity extends Activity implements RecognitionListener {
       });
       nav.addView(nbtn, new LinearLayout.LayoutParams(px(40), px(40)));
     }
+    Button gb = new Button(this);
+    gb.setText("⊞");
+    gb.setTextColor(0xFFFFFFFF);
+    gb.setTextSize(16);
+    gb.setAllCaps(false);
+    gb.setStateListAnimator(null);
+    gb.setPadding(0, 0, 0, 0);
+    gb.setBackground(glow(0xFF18233E, 0xFF101426, px(18)));
+    gb.setOnClickListener(v -> toggleGrid());
+    nav.addView(gb, new LinearLayout.LayoutParams(px(40), px(40)));
     urlBar = new EditText(this);
     urlBar.setHint("URL ya search likhiye");
     urlBar.setSingleLine(true);
@@ -124,6 +134,14 @@ public class MainActivity extends Activity implements RecognitionListener {
   int px2(int v) { return px(v); }
   void newTab(String url) {
     WebView w = new WebView(this);
+    w.setOnTouchListener((v, e) -> {
+      if (grid && e.getAction() == MotionEvent.ACTION_DOWN) {
+        cur = tabs.indexOf(v);
+        if (urlBar != null) { String cu = String.valueOf(web().getUrl()); urlBar.setText(cu.startsWith("file:") ? "" : cu); }
+        drawBar(false);
+      }
+      return false;
+    });
     w.getSettings().setJavaScriptEnabled(true);
     w.getSettings().setDomStorageEnabled(true);
     w.getSettings().setMediaPlaybackRequiresUserGesture(false);
@@ -192,10 +210,38 @@ public class MainActivity extends Activity implements RecognitionListener {
     if (u.startsWith("file:") || t == null || t.isEmpty()) t = "Home";
     return t.length() > 14 ? t.substring(0, 13) + "…" : t;
   }
+  boolean grid = false;
+  void toggleGrid() {
+    grid = !grid;
+    show(cur);
+    msg(grid ? "4 tab grid ON" : "Grid OFF");
+  }
+  void layoutGrid() {
+    if (!grid || holder.getWidth() == 0) return;
+    int W = holder.getWidth(), H = holder.getHeight(), gap = px(3);
+    int g = (cur / 4) * 4;
+    for (int i = 0; i < tabs.size(); i++) {
+      WebView w = tabs.get(i);
+      int slot = i - g;
+      boolean in = slot >= 0 && slot < 4;
+      w.setVisibility(in ? View.VISIBLE : View.GONE);
+      if (!in) continue;
+      int col = slot % 2, row = slot / 2;
+      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(W / 2 - gap, H / 2 - gap);
+      lp.leftMargin = col * (W / 2) + (col == 0 ? 0 : gap);
+      lp.topMargin = row * (H / 2) + (row == 0 ? 0 : gap);
+      w.setLayoutParams(lp);
+    }
+  }
   void show(int n) {
     cur = n;
     if (urlBar != null) { String cu = String.valueOf(web().getUrl()); urlBar.setText(cu.startsWith("file:") ? "" : cu); }
-    for (int i = 0; i < tabs.size(); i++) tabs.get(i).setVisibility(i == n ? View.VISIBLE : View.GONE);
+    for (int i = 0; i < tabs.size(); i++) {
+      WebView w = tabs.get(i);
+      w.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+      w.setVisibility(!grid && i == n ? View.VISIBLE : View.GONE);
+    }
+    if (grid) holder.post(() -> layoutGrid());
     drawBar(true);
   }
   void drawBar(boolean anim) {
@@ -416,6 +462,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       if (tab && shut) { close(n > 0 && n <= tabs.size() ? n - 1 : cur); return; }
       if (tab && has(s, "नया", "नए", "नई", "new", "naya", "न्यू")) { if (tabs.size() < MAX) newTab(HOME); return; }
       if (tab && n > 0) { if (n <= tabs.size()) show(n - 1); else msg("Tab " + n + " nahi hai"); return; }
+      if (has(s, "ग्रिड", "grid")) { toggleGrid(); return; }
       if (has(s, "वापस", "पीछे", "back", "बैक")) { if (web().canGoBack()) web().goBack(); return; }
       if (has(s, "आगे", "forward")) { if (web().canGoForward()) web().goForward(); return; }
       if (has(s, "रिफ्रेश", "refresh", "रीलोड")) { web().reload(); return; }
