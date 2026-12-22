@@ -35,25 +35,17 @@ public class MainActivity extends Activity implements RecognitionListener {
     holder = new FrameLayout(this);
     area.addView(holder);
     mic = new Button(this);
-    mic.setText("🎙");
+    mic.setText("");
     int s = (int) (68 * getResources().getDisplayMetrics().density);
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.RIGHT);
     p.setMargins(0, 0, s / 4, s / 4);
     area.addView(mic, p);
-    Button cloud = new Button(this);
-    cloud.setText("☁️");
-    cloud.setTextSize(24);
-    cloud.setBackground(glow(0xFF247CFF, 0xFF8B42FF, 999f));
-    FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.LEFT);
-    cp.setMargins(s / 4, 0, 0, s / 4);
-    area.addView(cloud, cp);
-    cloud.setOnClickListener(v -> openTalk());
-    mic.setOnClickListener(v -> toggle());
+    mic.setOnClickListener(v -> openTalk());
     mic.setOnLongClickListener(v -> { askKey(); return true; });
     mic.setTextSize(24);
     mic.setStateListAnimator(null);
     mic.setElevation(20);
-    pulse(false);
+    breathe();
     root.setBackgroundColor(0xFF080B19);
     root.addView(area, new LinearLayout.LayoutParams(-1, 0, 1));
     setContentView(root);
@@ -113,6 +105,17 @@ public class MainActivity extends Activity implements RecognitionListener {
     if (!go) return;
     beat = android.animation.ObjectAnimator.ofPropertyValuesHolder(mic, android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.18f), android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.18f));
     beat.setDuration(600);
+    beat.setRepeatCount(-1);
+    beat.setRepeatMode(2);
+    beat.start();
+  }
+  void breathe() {
+    if (beat != null) beat.cancel();
+    mic.setScaleX(1f);
+    mic.setScaleY(1f);
+    mic.setBackground(glow(0xFF247CFF, 0xFF8B42FF, 999f));
+    beat = android.animation.ObjectAnimator.ofPropertyValuesHolder(mic, android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.1f), android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.1f));
+    beat.setDuration(1400);
     beat.setRepeatCount(-1);
     beat.setRepeatMode(2);
     beat.start();
@@ -321,15 +324,15 @@ public class MainActivity extends Activity implements RecognitionListener {
     hear();
   }
   public void onRequestPermissionsResult(int c, String[] p, int[] r) {
-    if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) toggle();
+    if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) openTalk();
   }
   void stop() {
     on = false;
     confirm = false;
     h.removeCallbacks(again);
     sr.cancel();
-    mic.setText("🎙");
-    pulse(false);
+    mic.setText("");
+    breathe();
     msg("Mic off");
   }
   void hear() {
