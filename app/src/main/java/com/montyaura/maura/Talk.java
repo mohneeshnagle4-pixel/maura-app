@@ -69,7 +69,7 @@ class Talk implements RecognitionListener {
 
   void mute(boolean on) {
     int cmd = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
-    try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, cmd, 0); } catch (Exception e) {}
+    try { if (!on || dlg == null || dlg.isShowing()) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, cmd, 0); } catch (Exception e) {}
     try { am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, cmd, 0); } catch (Exception e) {}
     try { am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, cmd, 0); } catch (Exception e) {}
   }
@@ -207,7 +207,7 @@ class Talk implements RecognitionListener {
         JSONArray all = new JSONArray();
         for (int i = Math.max(0, history.length() - 12); i < history.length(); i++) all.put(history.get(i));
         all.put(user);
-        JSONObject rules = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "You are M-AURA, a voice assistant on a call. Reply in simple Hindi or Hinglish, matching the user, in at most 3 short sentences. No markdown or emoji. You cannot do phone actions or see live news, weather or prices here; say so instead of pretending.")));
+        JSONObject rules = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "You are M-AURA, a voice assistant on a call, controlling a phone browser. If the user asks you to DO something in the browser, reply with ONLY: CMD: followed by exactly one command. Allowed commands: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send. N is a digit. Otherwise just talk: reply in simple Hindi or Hinglish, matching the user, in at most 3 short sentences. No markdown or emoji. For live news, weather, prices or scores use CMD: search WORDS.")));
         JSONObject cfg = new JSONObject().put("maxOutputTokens", 160).put("temperature", 0.6);
         JSONObject body = new JSONObject().put("system_instruction", rules).put("contents", all).put("generationConfig", cfg);
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
@@ -233,6 +233,7 @@ class Talk implements RecognitionListener {
         if (closed || mine != turn) return;
         busy = false;
         String text = reply != null ? reply : problem;
+        if (reply != null && reply.startsWith("CMD:")) { runCmd(reply.substring(4).trim()); return; }
         bubble(text, false);
         orb.mode = 3;
         status.setText("Bol raha hoon (rokne ke liye circle tap karein)");
@@ -240,6 +241,18 @@ class Talk implements RecognitionListener {
         if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(400);
       });
     }).start();
+  }
+
+  void runCmd(String c) {
+    bubble("▶ " + c, false);
+    orb.mode = 3;
+    mute(false);
+    dlg.hide(); // work shows live on the real screen
+    m.fromAi = true;
+    m.command(c);
+    m.fromAi = false;
+    if (closed) return;
+    if (tts.speak("Theek hai.", TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(400);
   }
 
   void end() {
@@ -259,6 +272,7 @@ class Talk implements RecognitionListener {
     if (closed || busy || r == null || r.isEmpty()) { resume(300); return; }
     String t = r.get(0), l = t.toLowerCase();
     if (l.contains("कॉल बंद") || l.contains("call band") || l.contains("call बंद")) { end(); return; }
+    if (m.confirm) { m.command(t); resume(300); return; }
     ask(t);
   }
   public void onPartialResults(Bundle b) {

@@ -56,6 +56,7 @@ public class MainActivity extends Activity implements RecognitionListener {
 
   Talk talk;
   void openTalk() {
+    if (talk != null) { talk.dlg.show(); return; }
     if (on) stop();
     if (key().isEmpty()) { askKey(); return; }
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
