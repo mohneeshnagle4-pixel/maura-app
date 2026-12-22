@@ -1,0 +1,153 @@
+package com.montyaura.maura;
+
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import org.json.*;
+
+class Sky {
+  static final int MAX_STEPS = 10;
+  static final String MODEL = "gemini-3.5-flash-lite";
+  static final String SENS = "send|bhej|delete|hatao|publish|pay|buy|checkout|submit|confirm|sign ?in|log ?in|password|bank|purchase|order";
+  static final String SNAP = "(function(){var out=[],n=0;var els=document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]');for(var i=0;i<els.length&&n<60;i++){var e=els[i];var r=e.getBoundingClientRect();if(r.width<4||r.height<4||e.offsetParent===null)continue;e.setAttribute('data-sky',String(n));var t=(e.innerText||e.value||e.placeholder||e.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,80);out.push({id:n,tag:e.tagName.toLowerCase(),text:t});n++;}return JSON.stringify({title:document.title,url:location.href,els:out});})()";
+
+  final MainActivity m;
+  final Handler h = new Handler(Looper.getMainLooper());
+  WebView w;
+  String goal = "";
+  int steps = 0;
+  boolean running = false;
+  Button stopBtn;
+
+  Sky(MainActivity a) { m = a; }
+
+  void start(String g) {
+    if (running) { m.msg("Sky pehle se chal raha hai"); return; }
+    goal = g;
+    steps = 0;
+    running = true;
+    w = m.web();
+    showStop();
+    m.msg("Sky shuru: " + g);
+    step();
+  }
+
+  void stop() {
+    if (!running) { m.msg("Sky chal nahi raha"); return; }
+    finish("Ruk gaya (aapne STOP kiya)");
+  }
+
+  void finish(String msg) {
+    running = false;
+    hideStop();
+    m.card("Sky: " + msg);
+  }
+
+  void step() {
+    if (!running) return;
+    if (steps >= MAX_STEPS) { finish(MAX_STEPS + " steps ho gaye, ruk gaya"); return; }
+    w = m.web();
+    w.evaluateJavascript(SNAP, r -> {
+      String snap;
+      try { snap = new JSONArray("[" + r + "]").getString(0); }
+      catch (Exception e) { finish("Page padh nahi paya"); return; }
+      new Thread(() -> {
+        String out = ask(snap);
+        h.post(() -> act(out));
+      }).start();
+    });
+  }
+
+  String ask(String snap) {
+    try {
+      String prompt = "You control a phone web browser to reach a goal, one step at a time.\n"
+        + "Goal: " + goal + "\n"
+        + "Steps used: " + steps + " of " + MAX_STEPS + "\n"
+        + "Page (elements have numeric id): " + snap + "\n"
+        + "Reply with ONLY one JSON object, no markdown: "
+        + "{\"action\":\"click|type|scroll|done\",\"id\":<number>,\"text\":\"<text for type, or up/down for scroll>\",\"say\":\"<short Hindi line for the user>\"}. "
+        + "Use done when the goal is complete or cannot be reached, and put the result in say.";
+      JSONObject part = new JSONObject().put("text", prompt);
+      JSONObject body = new JSONObject()
+        .put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(part))))
+        .put("generationConfig", new JSONObject().put("maxOutputTokens", 200).put("temperature", 0.2));
+      java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
+      c.setConnectTimeout(10000);
+      c.setReadTimeout(20000);
+      c.setDoOutput(true);
+      c.setRequestProperty("Content-Type", "application/json");
+      c.setRequestProperty("x-goog-api-key", m.key());
+      c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+      if (c.getResponseCode() != 200) return null;
+      String res = new java.util.Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+      return new JSONObject(res).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();
+    } catch (Exception e) { return null; }
+  }
+
+  void act(String raw) {
+    if (!running) return;
+    if (raw == null) { finish("Gemini se jawab nahi aaya"); return; }
+    JSONObject j;
+    try {
+      int a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+      j = new JSONObject(raw.substring(a, b + 1));
+    } catch (Exception e) { finish("Samajh nahi aaya, dobara koshish karein"); return; }
+    String action = j.optString("action", "done");
+    String say = j.optString("say", "");
+    if (action.equals("done")) { finish(say.isEmpty() ? "Ho gaya" : say); return; }
+    steps++;
+    if (!say.isEmpty()) m.msg(say);
+    int id = j.optInt("id", -1);
+    String text = j.optString("text", "");
+    String js;
+    if (action.equals("type")) js = typeJs(id, text);
+    else if (action.equals("scroll")) js = scrollJs(text.equals("up") ? -1 : 1);
+    else js = clickJs(id);
+    w.evaluateJavascript(js, r -> {
+      if (!running) return;
+      String res = r == null ? "" : r.replace("\"", "");
+      if (res.equals("SENSITIVE")) { finish("Ye step sensitive hai (send, pay, login, password). Ye aap khud karein"); return; }
+      h.postDelayed(this::step, res.equals("miss") ? 500 : 1500);
+    });
+  }
+
+  static String clickJs(int id) {
+    return "(function(){var e=document.querySelector('[data-sky=\"" + id + "\"]');if(!e)return 'miss';"
+      + "var t=(e.innerText||e.value||e.getAttribute('aria-label')||'').toLowerCase();"
+      + "if(/" + SENS + "/i.test(t))return 'SENSITIVE';e.click();return 'ok';})()";
+  }
+
+  static String typeJs(int id, String text) {
+    return "(function(){var e=document.querySelector('[data-sky=\"" + id + "\"]');if(!e)return 'miss';"
+      + "if(e.type=='password')return 'SENSITIVE';"
+      + "var t=(e.placeholder||e.getAttribute('aria-label')||'').toLowerCase();"
+      + "if(/" + SENS + "/i.test(t))return 'SENSITIVE';"
+      + "e.focus();document.execCommand('selectAll');document.execCommand('insertText',false," + JSONObject.quote(text) + ");return 'ok';})()";
+  }
+
+  static String scrollJs(int dir) {
+    return "(function(){window.scrollBy(0," + dir + "*window.innerHeight*0.8);return 'ok';})()";
+  }
+
+  void showStop() {
+    if (stopBtn != null) return;
+    stopBtn = new Button(m);
+    stopBtn.setText("STOP");
+    stopBtn.setTextColor(0xFFFFFFFF);
+    stopBtn.setAllCaps(false);
+    stopBtn.setStateListAnimator(null);
+    stopBtn.setBackground(m.glow(0xFFD7263D, 0xFF8B1E3F, m.px(18)));
+    stopBtn.setOnClickListener(v -> stop());
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(m.px(96), m.px(44), Gravity.TOP | Gravity.RIGHT);
+    lp.setMargins(0, m.px(6), m.px(6), 0);
+    ((FrameLayout) m.holder.getParent()).addView(stopBtn, lp);
+  }
+
+  void hideStop() {
+    if (stopBtn != null) {
+      ((FrameLayout) m.holder.getParent()).removeView(stopBtn);
+      stopBtn = null;
+    }
+  }
+}

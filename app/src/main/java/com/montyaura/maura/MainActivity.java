@@ -441,6 +441,8 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void search(String q) { web().loadUrl("https://www.google.com/search?q=" + android.net.Uri.encode(q)); }
 
+  Sky sky;
+  Sky sky() { if (sky == null) sky = new Sky(this); return sky; }
   boolean fromAi = false;
   String key() { return getSharedPreferences("m", 0).getString("k", ""); }
   void askKey() {
@@ -520,6 +522,8 @@ public class MainActivity extends Activity implements RecognitionListener {
       return;
     }
     if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
+    if (has(s, "sky band", "sky stop", "sky ruko")) { sky().stop(); return; }
+    if (s.startsWith("sky ")) { sky().start(t.substring(4)); return; }
     if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
@@ -624,7 +628,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onEndOfSpeech() {}
   public void onPartialResults(Bundle b) {}
   public void onEvent(int t, Bundle b) {}
-  protected void onPause() { super.onPause(); if (talk != null) talk.end(); if (on) stop(); }
+  protected void onPause() { super.onPause(); if (talk != null) talk.end(); if (on) stop(); if (sky != null && sky.running) sky.finish("App band hua"); }
   protected void onDestroy() { sr.destroy(); super.onDestroy(); }
   public void onBackPressed() { if (web().canGoBack()) web().goBack(); else super.onBackPressed(); }
 }
