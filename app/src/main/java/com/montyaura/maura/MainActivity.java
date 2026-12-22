@@ -29,6 +29,8 @@ public class MainActivity extends Activity implements RecognitionListener {
     root.setOrientation(LinearLayout.VERTICAL);
     HorizontalScrollView sc = new HorizontalScrollView(this);
     bar = new LinearLayout(this);
+    sc.setBackgroundColor(0xFF0B1024);
+    sc.setHorizontalScrollBarEnabled(false);
     sc.addView(bar);
     root.addView(sc);
     FrameLayout area = new FrameLayout(this);
@@ -82,7 +84,9 @@ public class MainActivity extends Activity implements RecognitionListener {
         if (tabs.size() > 1) v.evaluateJavascript("var p=document.getElementById('sp');if(p)p.remove()", null);
       }
     });
-    w.setWebChromeClient(new WebChromeClient());
+    w.setWebChromeClient(new WebChromeClient() {
+      public void onReceivedTitle(WebView v, String t) { v.setTag(t); drawBar(false); }
+    });
     tabs.add(w);
     holder.addView(w);
     w.loadUrl(url);
@@ -121,30 +125,75 @@ public class MainActivity extends Activity implements RecognitionListener {
     beat.setRepeatMode(2);
     beat.start();
   }
+  static final int MAX = 6;
+  int px(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+  String title(int i) {
+    WebView w = tabs.get(i);
+    String u = String.valueOf(w.getUrl());
+    String t = (String) w.getTag();
+    if (u.startsWith("file:") || t == null || t.isEmpty()) t = "Home";
+    return t.length() > 14 ? t.substring(0, 13) + "…" : t;
+  }
   void show(int n) {
     cur = n;
+    for (int i = 0; i < tabs.size(); i++) tabs.get(i).setVisibility(i == n ? View.VISIBLE : View.GONE);
+    drawBar(true);
+  }
+  void drawBar(boolean anim) {
     bar.removeAllViews();
+    bar.setPadding(px(8), px(6), px(8), px(6));
+    bar.setGravity(Gravity.CENTER_VERTICAL);
     for (int i = 0; i < tabs.size(); i++) {
       final int k = i;
-      tabs.get(i).setVisibility(i == n ? View.VISIBLE : View.GONE);
-      Button t = new Button(this);
-      t.setText((i == n ? "● Tab " : "Tab ") + (i + 1));
-      t.setOnClickListener(v -> show(k));
-      t.setTextColor(0xFFFFFFFF);
-      t.setAllCaps(false);
-      t.setStateListAnimator(null);
-      t.setBackground(i == n ? glow(0xFF7C2BFF, 0xFFB026FF, 40f) : glow(0xFF18233E, 0xFF101426, 40f));
+      boolean act = i == cur;
+      LinearLayout pill = new LinearLayout(this);
+      pill.setOrientation(LinearLayout.HORIZONTAL);
+      pill.setGravity(Gravity.CENTER_VERTICAL);
+      pill.setPadding(px(14), px(8), px(6), px(8));
+      pill.setBackground(act ? glow(0xFF7C2BFF, 0xFFB026FF, px(22)) : glow(0xFF18233E, 0xFF101426, px(22)));
+      pill.setElevation(act ? px(6) : 0);
+      TextView t = new TextView(this);
+      t.setText(title(i));
+      t.setTextColor(act ? 0xFFFFFFFF : 0xFFAAB4D6);
+      t.setTextSize(14);
+      t.setSingleLine(true);
+      pill.addView(t);
+      TextView x = new TextView(this);
+      x.setText("✕");
+      x.setTextColor(0xFFFFFFFF);
+      x.setTextSize(13);
+      x.setPadding(px(10), px(2), px(8), px(2));
+      x.setOnClickListener(v -> close(k));
+      pill.addView(x);
+      pill.setOnClickListener(v -> show(k));
       LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(-2, -2);
-      q.setMargins(12, 12, 4, 12);
-      bar.addView(t, q);
+      q.setMargins(px(3), 0, px(3), 0);
+      bar.addView(pill, q);
+      if (act && anim) {
+        pill.setScaleX(0.9f);
+        pill.setScaleY(0.9f);
+        pill.animate().scaleX(1f).scaleY(1f).setDuration(220);
+      }
     }
+    Button add = new Button(this);
+    add.setText("+");
+    add.setTextColor(0xFFFFFFFF);
+    add.setTextSize(20);
+    add.setAllCaps(false);
+    add.setStateListAnimator(null);
+    add.setPadding(0, 0, 0, 0);
+    add.setBackground(glow(0xFF247CFF, 0xFF8B42FF, 999f));
+    add.setOnClickListener(v -> { if (tabs.size() < MAX) newTab(HOME); else msg("Itne hi tab khul sakte hain"); });
+    LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(px(40), px(40));
+    ap.setMargins(px(6), 0, px(6), 0);
+    bar.addView(add, ap);
   }
   void close(int n) {
     if (tabs.size() == 1) { web().loadUrl(HOME); return; }
     WebView w = tabs.remove(n);
     holder.removeView(w);
     w.destroy();
-    show(Math.min(cur, tabs.size() - 1));
+    show(n < cur ? cur - 1 : Math.min(cur, tabs.size() - 1));
   }
 
   void js(String c) { web().evaluateJavascript(c, null); }
@@ -276,7 +325,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       boolean shut = has(s, "बंद", "band", "close", "हटाओ", "hatao", "क्लोज");
       int n = num(s);
       if (tab && shut) { close(n > 0 && n <= tabs.size() ? n - 1 : cur); return; }
-      if (tab && has(s, "नया", "नए", "नई", "new", "naya", "न्यू")) { if (tabs.size() < 5) newTab(HOME); return; }
+      if (tab && has(s, "नया", "नए", "नई", "new", "naya", "न्यू")) { if (tabs.size() < MAX) newTab(HOME); return; }
       if (tab && n > 0) { if (n <= tabs.size()) show(n - 1); else msg("Tab " + n + " nahi hai"); return; }
       if (has(s, "वापस", "पीछे", "back", "बैक")) { if (web().canGoBack()) web().goBack(); return; }
       if (has(s, "आगे", "forward")) { if (web().canGoForward()) web().goForward(); return; }
