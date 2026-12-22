@@ -1,0 +1,10 @@
+*
+!app/
+!app/**
+!.github/
+!.github/**
+!index.html
+!extra.js
+!splash.js
+!app.py
+!.gitignore
