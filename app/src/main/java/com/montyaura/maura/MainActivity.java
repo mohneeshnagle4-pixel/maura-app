@@ -314,7 +314,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   void click(String name) {
     js("(function(n){var a=document.querySelectorAll('a,button,[role=button],[role=tab],[role=link],input[type=submit]');for(var i=0;i<a.length;i++){var e=a[i],t=(e.innerText||e.getAttribute('aria-label')||e.value||'').toLowerCase();if(e.offsetParent&&t.indexOf(n)>-1){e.click();return}}})(" + JSONObject.quote(name) + ")");
   }
-  void search(String q) { web().loadUrl("https://duckduckgo.com/?q=" + android.net.Uri.encode(q)); }
+  void search(String q) { web().loadUrl("https://www.google.com/search?q=" + android.net.Uri.encode(q)); }
 
   boolean fromAi = false;
   String key() { return getSharedPreferences("m", 0).getString("k", ""); }
