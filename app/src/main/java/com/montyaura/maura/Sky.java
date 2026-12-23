@@ -22,6 +22,26 @@ class Sky {
 
   Sky(MainActivity a) { m = a; }
 
+  TextView live;
+  void showLive(String t) {
+    if (live == null) {
+      live = new TextView(m);
+      live.setTextColor(0xFFFFFFFF);
+      live.setTextSize(14);
+      live.setPadding(m.px(12), m.px(8), m.px(12), m.px(8));
+      live.setBackground(m.glow(0xFF17265B, 0xFF1A0B33, m.px(16)));
+      live.setElevation(m.px(10));
+      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+      lp.setMargins(m.px(8), m.px(6), m.px(120), 0);
+      ((FrameLayout) m.holder.getParent()).addView(live, lp);
+    }
+    live.setText(t);
+    live.setVisibility(View.VISIBLE);
+  }
+  void hideLive() {
+    if (live != null) { ((FrameLayout) m.holder.getParent()).removeView(live); live = null; }
+  }
+
   void start(String g) {
     if (running) { m.msg("Sky pehle se chal raha hai"); return; }
     goal = g;
@@ -29,7 +49,7 @@ class Sky {
     running = true;
     w = m.web();
     showStop();
-    m.msg("Sky shuru: " + g);
+    showLive("Sky shuru: " + g);
     step();
   }
 
@@ -41,6 +61,7 @@ class Sky {
   void finish(String msg) {
     running = false;
     hideStop();
+    hideLive();
     m.card("Sky: " + msg);
   }
 
@@ -48,6 +69,7 @@ class Sky {
     if (!running) return;
     if (steps >= MAX_STEPS) { finish(MAX_STEPS + " steps ho gaye, ruk gaya"); return; }
     w = m.web();
+    showLive("Goal: " + goal + "\nStep " + steps + "/" + MAX_STEPS + ": soch raha hoon...");
     w.evaluateJavascript(SNAP, r -> {
       String snap;
       try { snap = new JSONArray("[" + r + "]").getString(0); }
@@ -97,7 +119,7 @@ class Sky {
     String say = j.optString("say", "");
     if (action.equals("done")) { finish(say.isEmpty() ? "Ho gaya" : say); return; }
     steps++;
-    m.msg("Step " + steps + "/" + MAX_STEPS + ": " + say);
+    showLive("Goal: " + goal + "\nStep " + steps + "/" + MAX_STEPS + ": " + say);
     int id = j.optInt("id", -1);
     String text = j.optString("text", "");
     String js;
@@ -108,7 +130,7 @@ class Sky {
       if (!running) return;
       String res = r == null ? "" : r.replace("\"", "");
       if (res.equals("SENSITIVE")) { finish("Ye step sensitive hai (send, pay, login, password). Ye aap khud karein"); return; }
-      h.postDelayed(this::step, res.equals("miss") ? 500 : 1500);
+      h.postDelayed(this::step, res.equals("miss") ? 300 : 700);
     });
   }
 
