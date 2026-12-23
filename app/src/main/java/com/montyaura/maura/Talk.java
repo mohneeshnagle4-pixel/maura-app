@@ -79,7 +79,7 @@ class Talk implements RecognitionListener {
     am = (AudioManager) m.getSystemService(Context.AUDIO_SERVICE);
     LinearLayout root = new LinearLayout(m);
     root.setOrientation(LinearLayout.VERTICAL);
-    root.setBackgroundColor(0xFF080B19);
+    root.setBackgroundColor(0xFF1F1E1D);
     root.setPadding(dp(16), dp(16), dp(16), dp(16));
 
     orb = new Orb(m);
@@ -87,7 +87,7 @@ class Talk implements RecognitionListener {
     root.addView(orb, new LinearLayout.LayoutParams(-1, dp(240)));
 
     status = new TextView(m);
-    status.setTextColor(0xFFC9D4FF);
+    status.setTextColor(0xFFB4B2A9);
     status.setTextSize(16);
     status.setGravity(Gravity.CENTER);
     status.setPadding(dp(8), 0, dp(8), dp(8));
@@ -102,12 +102,18 @@ class Talk implements RecognitionListener {
 
     LinearLayout row = new LinearLayout(m);
     EditText input = new EditText(m);
-    input.setHint("Yahan type karein");
-    input.setTextColor(0xFFFFFFFF);
-    input.setHintTextColor(0xFF8890B0);
+    input.setHint("Claude jaisa kuch poochiye...");
+    input.setTextColor(0xFFECECEC);
+    input.setHintTextColor(0xFF8A8982);
+    input.setBackground(box(0xFF30302E, dp(24)));
+    input.setPadding(dp(16), dp(10), dp(16), dp(10));
     row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
     Button send = new Button(m);
-    send.setText("➤");
+    send.setText("↑");
+    send.setTextColor(0xFF1F1E1D);
+    send.setTextSize(18);
+    send.setBackground(box(0xFFD9A37E, dp(40)));
+    send.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
     send.setOnClickListener(v -> {
       String t = input.getText().toString().trim();
       if (t.isEmpty() || busy) return;
@@ -116,12 +122,13 @@ class Talk implements RecognitionListener {
       ask(t);
     });
     row.addView(send);
+    row.setPadding(0, dp(8), 0, dp(4));
     root.addView(row);
 
     Button endBtn = new Button(m);
     endBtn.setText("Call band");
-    endBtn.setTextColor(0xFFFFFFFF);
-    endBtn.setBackground(m.glow(0xFFD7263D, 0xFF8B1E3F, dp(40)));
+    endBtn.setTextColor(0xFFECECEC);
+    endBtn.setBackground(box(0xFF3A2A2A, dp(20)));
     endBtn.setOnClickListener(v -> end());
     root.addView(endBtn, new LinearLayout.LayoutParams(-1, dp(52)));
 
@@ -146,6 +153,13 @@ class Talk implements RecognitionListener {
       public void onError(String id) { h.post(() -> resume(400)); }
     });
     listen();
+  }
+
+  android.graphics.drawable.GradientDrawable box(int c, float r) {
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+    g.setColor(c);
+    g.setCornerRadius(r);
+    return g;
   }
 
   void listen() {
@@ -179,11 +193,16 @@ class Talk implements RecognitionListener {
     scroll.setVisibility(View.VISIBLE);
     TextView t = new TextView(m);
     t.setText(text);
-    t.setTextColor(0xFFFFFFFF);
-    t.setTextSize(17);
-    t.setPadding(dp(14), dp(10), dp(14), dp(10));
-    t.setBackground(m.glow(mine ? 0xFF7C2BFF : 0xFF18233E, mine ? 0xFFB026FF : 0xFF101426, dp(18)));
-    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+    t.setTextColor(0xFFECECEC);
+    t.setTextSize(16);
+    t.setLineSpacing(0, 1.25f);
+    if (mine) {
+      t.setPadding(dp(14), dp(9), dp(14), dp(9));
+      t.setBackground(box(0xFF30302E, dp(18)));
+    } else {
+      t.setPadding(dp(2), dp(6), dp(2), dp(6));
+    }
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(mine ? -2 : -1, -2);
     p.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
     p.setMargins(0, dp(10), 0, 0);
     chat.addView(t, p);
