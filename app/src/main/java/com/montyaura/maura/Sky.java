@@ -159,7 +159,7 @@ class Sky {
       c.setRequestProperty("Content-Type", "application/json");
       c.setRequestProperty("x-goog-api-key", m.key());
       c.getOutputStream().write(body.toString().getBytes("UTF-8"));
-      if (c.getResponseCode() != 200) return null;
+      if (c.getResponseCode() != 200) { final int rc2 = c.getResponseCode(); h.post(() -> m.msg("Gemini error " + rc2)); return null; }
       String res = new java.util.Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A").next();
       return new JSONObject(res).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();
     } catch (Exception e) { return null; }
@@ -250,6 +250,7 @@ class Sky {
     orb.setAlpha(0.6f);
   }
   void tap() {
+    m.msg("Circle tap hua");
     if (running) { stop(); return; }
     android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
     i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);

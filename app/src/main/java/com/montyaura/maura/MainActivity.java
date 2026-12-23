@@ -636,6 +636,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onEvent(int t, Bundle b) {}
   protected void onActivityResult(int rc, int res, Intent d) {
     super.onActivityResult(rc, res, d);
+    msg("Voice result: rc=" + rc + " res=" + res);
     if (rc == 77 && res == RESULT_OK && d != null) {
       ArrayList<String> r = d.getStringArrayListExtra(SpeechRecognizer.RESULTS_RECOGNITION);
       if (r != null && !r.isEmpty()) sky().start(r.get(0));
