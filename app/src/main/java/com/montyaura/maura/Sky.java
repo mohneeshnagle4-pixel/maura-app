@@ -4,6 +4,7 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import android.content.Context;
 import android.graphics.*;
 import org.json.*;
 
