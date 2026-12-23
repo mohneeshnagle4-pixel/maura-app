@@ -275,6 +275,7 @@ class Talk implements RecognitionListener {
     m.msg("Suna: " + t);
     String sk = t.replaceFirst("(?i)^(sky|स्काई|स्काय)\\s+", "");
     if (!sk.equals(t)) { dlg.hide(); m.sky().start(sk); return; }
+    if (l.startsWith("link") || l.startsWith("लिंक")) { m.command(t); resume(300); return; }
     if (m.confirm) { m.command(t); resume(300); return; }
     ask(t);
   }

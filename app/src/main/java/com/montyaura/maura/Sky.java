@@ -210,6 +210,36 @@ class Sky {
     return "(function(){window.scrollBy(0," + dir + "*window.innerHeight*0.8);return 'ok';})()";
   }
 
+  void openLink(int n) {
+    w = m.web();
+    w.evaluateJavascript(SNAP, r -> w.evaluateJavascript(clickJs(n), r2 -> {
+      String res = r2 == null ? "" : r2.replace("\"", "");
+      if (res.equals("SENSITIVE")) m.msg("Ye sensitive hai, aap khud kariye");
+      else if (res.equals("miss")) m.msg("Link " + n + " nahi mila");
+      else m.msg("Link " + n + " khul raha hai");
+    }));
+  }
+
+  void listLinks() {
+    w = m.web();
+    w.evaluateJavascript(SNAP, r -> {
+      try {
+        String snap = new JSONArray("[" + r + "]").getString(0);
+        JSONArray els = new JSONObject(snap).getJSONArray("els");
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (int i = 0; i < els.length() && shown < 20; i++) {
+          JSONObject e = els.getJSONObject(i);
+          String t2 = e.optString("text", "");
+          if (t2.isEmpty()) continue;
+          sb.append(e.getInt("id")).append(": ").append(t2.length() > 40 ? t2.substring(0, 40) : t2).append("\n");
+          shown++;
+        }
+        m.card(shown == 0 ? "Is page par koi link nahi mila" : sb.toString() + "\nBolein: link NUMBER kholo");
+      } catch (Exception e) { m.msg("Page padh nahi paya"); }
+    });
+  }
+
   void showStop() {
     if (stopBtn != null) return;
     stopBtn = new Button(m);

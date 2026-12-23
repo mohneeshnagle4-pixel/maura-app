@@ -524,6 +524,11 @@ public class MainActivity extends Activity implements RecognitionListener {
     if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
     if (has(s, "sky band", "sky stop", "sky ruko")) { sky().stop(); return; }
     if (s.startsWith("sky ")) { sky().start(t.substring(4)); return; }
+    if (s.startsWith("links") || s.startsWith("लिंक्स")) { sky().listLinks(); return; }
+    if (s.startsWith("link ") || s.startsWith("लिंक ")) {
+      String d = s.replaceAll("\\D", "");
+      if (!d.isEmpty()) { sky().openLink(Integer.parseInt(d)); return; }
+    }
     if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
