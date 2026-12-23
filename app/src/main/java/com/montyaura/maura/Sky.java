@@ -4,6 +4,7 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import android.graphics.*;
 import org.json.*;
 
 class Sky {
@@ -22,6 +23,58 @@ class Sky {
 
   Sky(MainActivity a) { m = a; }
 
+  SkyOrb orb;
+  void showOrb() {
+    if (orb == null) {
+      orb = new SkyOrb(m);
+      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(m.px(84), m.px(84), Gravity.BOTTOM | Gravity.LEFT);
+      lp.setMargins(m.px(10), 0, 0, m.px(16));
+      ((FrameLayout) m.holder.getParent()).addView(orb, lp);
+    }
+  }
+  void hideOrb() {
+    if (orb != null) { ((FrameLayout) m.holder.getParent()).removeView(orb); orb = null; }
+  }
+
+  static class SkyOrb extends View {
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final long t0 = SystemClock.uptimeMillis();
+    SkyOrb(Context c) { super(c); }
+    @Override protected void onDraw(Canvas c) {
+      float t = (SystemClock.uptimeMillis() - t0) / 1000f;
+      float cx = getWidth() / 2f, cy = getHeight() / 2f;
+      float r = Math.min(getWidth(), getHeight()) * 0.26f;
+      float pulse = 1f + 0.06f * (float) Math.sin(t * 3);
+      p.setStyle(Paint.Style.FILL);
+      p.setShader(new RadialGradient(cx, cy, r * 2f,
+          new int[]{0x887C2BFF, 0x33247CFF, 0x00000000},
+          new float[]{0.3f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, r * 2f, p);
+      p.setShader(new RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * pulse * 1.2f,
+          new int[]{0xFFFFFFFF, 0xFFB026FF, 0xFF3B1AA8},
+          new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, r * pulse, p);
+      p.setShader(null);
+      RectF rect = new RectF(cx - r * 1.35f, cy - r * 1.35f, cx + r * 1.35f, cy + r * 1.35f);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeCap(Paint.Cap.ROUND);
+      p.setStrokeWidth(r * 0.12f);
+      p.setColor(0xFFFF2BD6);
+      float base = (t * 180f) % 360f;
+      c.drawArc(rect, base, 110f, false, p);
+      c.drawArc(rect, base + 180f, 70f, false, p);
+      float ang = t * 2.2f;
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(0xFFFFFFFF);
+      c.drawCircle(cx + (float) Math.cos(ang) * r * 1.35f, cy + (float) Math.sin(ang) * r * 1.35f, r * 0.14f, p);
+      p.setTextSize(r * 1.1f);
+      p.setTextAlign(Paint.Align.CENTER);
+      p.setFakeBoldText(true);
+      c.drawText("S", cx, cy + r * 0.38f, p);
+      postInvalidateOnAnimation();
+    }
+  }
+
   TextView live;
   void showLive(String t) {
     if (live == null) {
@@ -36,9 +89,11 @@ class Sky {
       ((FrameLayout) m.holder.getParent()).addView(live, lp);
     }
     live.setText(t);
+    showOrb();
     live.setVisibility(View.VISIBLE);
   }
   void hideLive() {
+    hideOrb();
     if (live != null) { ((FrameLayout) m.holder.getParent()).removeView(live); live = null; }
   }
 
@@ -62,6 +117,7 @@ class Sky {
     running = false;
     hideStop();
     hideLive();
+    hideOrb();
     m.card("Sky: " + msg);
   }
 
