@@ -7,7 +7,7 @@ import android.widget.*;
 import org.json.*;
 
 class Sky {
-  static final int MAX_STEPS = 10;
+  static final int MAX_STEPS = 30;
   static final String MODEL = "gemini-3.5-flash-lite";
   static final String SENS = "send|bhej|delete|hatao|publish|pay|buy|checkout|submit|confirm|sign ?in|log ?in|password|bank|purchase|order";
   static final String SNAP = "(function(){var out=[],n=0;var els=document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]');for(var i=0;i<els.length&&n<60;i++){var e=els[i];var r=e.getBoundingClientRect();if(r.width<4||r.height<4||e.offsetParent===null)continue;e.setAttribute('data-sky',String(n));var t=(e.innerText||e.value||e.placeholder||e.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,80);out.push({id:n,tag:e.tagName.toLowerCase(),text:t});n++;}return JSON.stringify({title:document.title,url:location.href,els:out});})()";
@@ -97,7 +97,7 @@ class Sky {
     String say = j.optString("say", "");
     if (action.equals("done")) { finish(say.isEmpty() ? "Ho gaya" : say); return; }
     steps++;
-    if (!say.isEmpty()) m.msg(say);
+    m.msg("Step " + steps + "/" + MAX_STEPS + ": " + say);
     int id = j.optInt("id", -1);
     String text = j.optString("text", "");
     String js;
