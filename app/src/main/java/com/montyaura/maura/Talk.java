@@ -46,6 +46,16 @@ class Talk implements RecognitionListener {
           new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
       c.drawCircle(cx, cy, r, p);
       p.setShader(null);
+      if (mode == 2) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(r * 0.08f);
+        p.setColor(0xFFD9A37E);
+        RectF ring = new RectF(cx - r * 1.5f, cy - r * 1.5f, cx + r * 1.5f, cy + r * 1.5f);
+        float spin = (t * 300f) % 360f;
+        c.drawArc(ring, spin, 100f, false, p);
+        c.drawArc(ring, spin + 180f, 100f, false, p);
+      }
       postInvalidateOnAnimation();
     }
   }
@@ -149,8 +159,8 @@ class Talk implements RecognitionListener {
     });
     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
       public void onStart(String id) {}
-      public void onDone(String id) { h.post(() -> resume(400)); }
-      public void onError(String id) { h.post(() -> resume(400)); }
+      public void onDone(String id) { h.post(() -> resume(120)); }
+      public void onError(String id) { h.post(() -> resume(120)); }
     });
     listen();
   }
@@ -186,7 +196,7 @@ class Talk implements RecognitionListener {
     if (busy) return;
     tts.stop();
     sr.cancel();
-    resume(300);
+    resume(150);
   }
 
   void bubble(String text, boolean mine) {
@@ -257,7 +267,7 @@ class Talk implements RecognitionListener {
         orb.mode = 3;
         status.setText("Bol raha hoon (rokne ke liye circle tap karein)");
         mute(false);
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(400);
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(120);
       });
     }).start();
   }
@@ -271,7 +281,7 @@ class Talk implements RecognitionListener {
     m.command(c);
     m.fromAi = false;
     if (closed) return;
-    if (tts.speak("Theek hai.", TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(400);
+    if (tts.speak("Theek hai.", TextToSpeech.QUEUE_FLUSH, null, "a") != TextToSpeech.SUCCESS) resume(120);
   }
 
   void end() {
@@ -288,14 +298,14 @@ class Talk implements RecognitionListener {
 
   public void onResults(Bundle b) {
     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-    if (closed || busy || r == null || r.isEmpty()) { resume(300); return; }
+    if (closed || busy || r == null || r.isEmpty()) { resume(150); return; }
     String t = r.get(0), l = t.toLowerCase();
     if (l.contains("कॉल बंद") || l.contains("call band") || l.contains("call बंद")) { end(); return; }
     m.msg("Suna: " + t);
     String sk = t.replaceFirst("(?i)^(sky|स्काई|स्काय)\\s+", "");
     if (!sk.equals(t)) { dlg.hide(); m.sky().start(sk); return; }
-    if (l.startsWith("link") || l.startsWith("लिंक")) { m.command(t); resume(300); return; }
-    if (m.confirm) { m.command(t); resume(300); return; }
+    if (l.startsWith("link") || l.startsWith("लिंक")) { m.command(t); resume(150); return; }
+    if (m.confirm) { m.command(t); resume(150); return; }
     ask(t);
   }
   public void onPartialResults(Bundle b) {
