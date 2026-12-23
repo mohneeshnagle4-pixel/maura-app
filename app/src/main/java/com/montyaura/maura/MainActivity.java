@@ -100,6 +100,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     p.setMargins(0, 0, s / 4, s / 4);
     area.addView(mic, p);
     mic.setOnClickListener(v -> openTalk());
+    sky().idleOrb();
     mic.setOnLongClickListener(v -> { askKey(); return true; });
     mic.setTextSize(24);
     mic.setStateListAnimator(null);
@@ -633,6 +634,13 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onEndOfSpeech() {}
   public void onPartialResults(Bundle b) {}
   public void onEvent(int t, Bundle b) {}
+  protected void onActivityResult(int rc, int res, Intent d) {
+    super.onActivityResult(rc, res, d);
+    if (rc == 77 && res == RESULT_OK && d != null) {
+      ArrayList<String> r = d.getStringArrayListExtra(SpeechRecognizer.RESULTS_RECOGNITION);
+      if (r != null && !r.isEmpty()) sky().start(r.get(0));
+    }
+  }
   protected void onPause() { super.onPause(); if (talk != null) talk.end(); if (on) stop(); if (sky != null && sky.running) sky.finish("App band hua"); }
   protected void onDestroy() { sr.destroy(); super.onDestroy(); }
   public void onBackPressed() { if (web().canGoBack()) web().goBack(); else super.onBackPressed(); }

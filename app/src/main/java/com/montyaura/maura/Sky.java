@@ -26,6 +26,7 @@ class Sky {
 
   SkyOrb orb;
   void showOrb() {
+    if (orb != null) orb.setAlpha(1f);
     if (orb == null) {
       orb = new SkyOrb(m);
       FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(m.px(84), m.px(84), Gravity.BOTTOM | Gravity.LEFT);
@@ -34,7 +35,7 @@ class Sky {
     }
   }
   void hideOrb() {
-    if (orb != null) { ((FrameLayout) m.holder.getParent()).removeView(orb); orb = null; }
+    if (orb != null) orb.setAlpha(0.6f);
   }
 
   static class SkyOrb extends View {
@@ -238,6 +239,23 @@ class Sky {
         m.card(shown == 0 ? "Is page par koi link nahi mila" : sb.toString() + "\nBolein: link NUMBER kholo");
       } catch (Exception e) { m.msg("Page padh nahi paya"); }
     });
+  }
+
+  void idleOrb() {
+    orb = new SkyOrb(m);
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(m.px(84), m.px(84), Gravity.BOTTOM | Gravity.LEFT);
+    lp.setMargins(m.px(10), 0, 0, m.px(16));
+    ((FrameLayout) m.holder.getParent()).addView(orb, lp);
+    orb.setOnClickListener(v -> tap());
+    orb.setAlpha(0.6f);
+  }
+  void tap() {
+    if (running) { stop(); return; }
+    android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+    i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Sky ko kya karna hai?");
+    try { m.startActivityForResult(i, 77); } catch (Exception e) { m.msg("Voice nahi chala"); }
   }
 
   void showStop() {
