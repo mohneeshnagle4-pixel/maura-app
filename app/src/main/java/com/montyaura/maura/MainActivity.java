@@ -596,6 +596,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       return;
     }
     on = true;
+    setSkyOrb(true);
     mic.setText("⏹");
     pulse(true);
     hear();
@@ -603,8 +604,10 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onRequestPermissionsResult(int c, String[] p, int[] r) {
     if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) openTalk();
   }
+  void setSkyOrb(boolean v) { if (sky != null && sky.orb != null) { sky.orb.listening = v; sky.orb.invalidate(); } }
   void stop() {
     on = false;
+    setSkyOrb(false);
     confirm = false;
     h.removeCallbacks(again);
     sr.cancel();

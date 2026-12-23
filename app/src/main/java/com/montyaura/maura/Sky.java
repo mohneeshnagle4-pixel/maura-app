@@ -41,12 +41,18 @@ class Sky {
   static class SkyOrb extends View {
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     final long t0 = SystemClock.uptimeMillis();
+    boolean listening = false;
     SkyOrb(Context c) { super(c); }
     @Override protected void onDraw(Canvas c) {
       float t = (SystemClock.uptimeMillis() - t0) / 1000f;
       float cx = getWidth() / 2f, cy = getHeight() / 2f;
       float r = Math.min(getWidth(), getHeight()) * 0.26f;
       float pulse = 1f + 0.06f * (float) Math.sin(t * 3);
+      if (listening) {
+        cx += (float) Math.sin(t * 45) * r * 0.07f;
+        cy += (float) Math.cos(t * 39) * r * 0.07f;
+        pulse = 1.08f + 0.12f * (float) Math.sin(t * 14);
+      }
       p.setStyle(Paint.Style.FILL);
       p.setShader(new RadialGradient(cx, cy, r * 2f,
           new int[]{0x887C2BFF, 0x33247CFF, 0x00000000},
@@ -250,13 +256,7 @@ class Sky {
     orb.setAlpha(0.6f);
   }
   void tap() {
-    m.msg("Circle tap hua");
-    if (running) { stop(); return; }
-    android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
-    i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Sky ko kya karna hai?");
-    try { m.startActivityForResult(i, 77); } catch (Exception e) { m.msg("Voice nahi chala"); }
+    m.toggle();
   }
 
   void showStop() {
