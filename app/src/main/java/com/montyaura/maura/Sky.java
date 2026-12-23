@@ -126,12 +126,13 @@ class Sky {
     if (action.equals("type")) js = typeJs(id, text);
     else if (action.equals("scroll")) js = scrollJs(text.equals("up") ? -1 : 1);
     else js = clickJs(id);
-    w.evaluateJavascript(js, r -> {
+    String hl = "(function(){var e=document.querySelector('[data-sky=\"" + id + "\"]');if(!e)return 'miss';e.scrollIntoView({behavior:'smooth',block:'center'});e.style.outline='3px solid #B026FF';e.style.boxShadow='0 0 18px #B026FF';return 'ok';})()";
+    w.evaluateJavascript(hl, r0 -> h.postDelayed(() -> w.evaluateJavascript(js, r -> {
       if (!running) return;
       String res = r == null ? "" : r.replace("\"", "");
       if (res.equals("SENSITIVE")) { finish("Ye step sensitive hai (send, pay, login, password). Ye aap khud karein"); return; }
       h.postDelayed(this::step, res.equals("miss") ? 300 : 700);
-    });
+    }), 900));
   }
 
   static String clickJs(int id) {
