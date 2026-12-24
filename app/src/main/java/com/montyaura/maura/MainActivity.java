@@ -531,7 +531,8 @@ public class MainActivity extends Activity implements RecognitionListener {
       String d = s.replaceAll("\\D", "");
       if (!d.isEmpty()) { sky().openLink(Integer.parseInt(d)); return; }
     }
-    if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
+    if (localCmd(s, t)) return;
+\1 { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
     boolean writing = s.startsWith("लिखो ") || s.startsWith("likho ") || s.startsWith("टाइप करो ") || s.startsWith("type ");
@@ -590,7 +591,65 @@ public class MainActivity extends Activity implements RecognitionListener {
     if (!fromAi && !key().isEmpty()) sky().start(t); else search(t);
   }
 
+  TextView siriBar;
+  void bar2(boolean show) {
+    if (!show) {
+      if (siriBar != null) { ((FrameLayout) holder.getParent()).removeView(siriBar); siriBar = null; }
+      return;
+    }
+    if (siriBar != null) return;
+    siriBar = new TextView(this);
+    siriBar.setTextColor(0xFFFFFFFF);
+    siriBar.setTextSize(16);
+    siriBar.setPadding(px(18), px(14), px(18), px(14));
+    siriBar.setBackground(glow(0xFF17265B, 0xFF1A0B33, px(26)));
+    siriBar.setElevation(px(14));
+    siriBar.setText("Bolein...");
+    siriBar.setTranslationY(px(200));
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+    lp.setMargins(px(10), 0, px(10), px(100));
+    ((FrameLayout) holder.getParent()).addView(siriBar, lp);
+    siriBar.animate().translationY(0).setDuration(250);
+  }
+  void bar2Text(String t) { if (siriBar != null) siriBar.setText(t); }
+
+  boolean localCmd(String s, String t) {
+    if (s.length() > 34) return false;
+    if (has(s, "सर्च", "search", "खोजो", "dabao", "दबाओ", "likho", "लिखो")) return false;
+    String[][] sites = {
+      {"youtube,यूट्यूब", "https://m.youtube.com"},
+      {"google,गूगल", "https://www.google.com"},
+      {"instagram,इंस्टा", "https://www.instagram.com"},
+      {"facebook,फेसबुक", "https://m.facebook.com"},
+      {"wikipedia,विकिपीडिया", "https://www.wikipedia.org"},
+      {"gmail,जीमेल", "https://mail.google.com"},
+      {"maps,मैप्स", "https://maps.google.com"},
+      {"amazon,अमेज़न,अमेजन", "https://www.amazon.in"},
+      {"flipkart,फ्लिपकार्ट", "https://www.flipkart.com"}
+    };
+    for (String[] site : sites)
+      for (String k : site[0].split(","))
+        if (s.contains(k)) { web().loadUrl(site[1]); msg(k + " khul raha hai"); return true; }
+    if (has(s, "वापस", "पीछे", "back", "बैक")) { if (web().canGoBack()) web().goBack(); return true; }
+    if (has(s, "आगे", "forward")) { if (web().canGoForward()) web().goForward(); return true; }
+    if (has(s, "रिफ्रेश", "refresh", "रीलोड", "reload")) { web().reload(); return true; }
+    if (has(s, "नया टैब", "naya tab", "new tab", "नई टैब")) { if (tabs.size() < MAX) newTab(HOME); return true; }
+    if (has(s, "टैब बंद", "tab band", "close tab")) { close(cur); return true; }
+    if (has(s, "समय", "time", "टाइम")) { msg(new java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH).format(new java.util.Date())); return true; }
+    if (has(s, "तारीख", "date", "डेट")) { msg(new java.text.SimpleDateFormat("dd MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())); return true; }
+    if (has(s, "बैटरी", "battery")) {
+      Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+      if (bi != null) {
+        int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), sc = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        msg("Battery " + (lv * 100 / sc) + "%");
+      }
+      return true;
+    }
+    return false;
+  }
+
   void toggle() {
+    bar2(!on);
     if (on) { stop(); return; }
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
@@ -607,6 +666,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void setSkyOrb(boolean v) { if (sky != null && sky.orb != null) { sky.orb.listening = v; sky.orb.invalidate(); } }
   void stop() {
+    bar2(false);
     on = false;
     setSkyOrb(false);
     confirm = false;
@@ -618,8 +678,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void hear() {
     if (!on) return;
-    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+\1    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
     sr.cancel();
     sr.startListening(i);
@@ -636,7 +695,10 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onRmsChanged(float v) { if (sky != null && sky.orb != null) sky.orb.setLevel(v); }
   public void onBufferReceived(byte[] b) {}
   public void onEndOfSpeech() {}
-  public void onPartialResults(Bundle b) {}
+  public void onPartialResults(Bundle b) {
+    ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+    if (r != null && !r.isEmpty()) bar2Text(r.get(0));
+  }
   public void onEvent(int t, Bundle b) {}
   protected void onActivityResult(int rc, int res, Intent d) {
     super.onActivityResult(rc, res, d);
