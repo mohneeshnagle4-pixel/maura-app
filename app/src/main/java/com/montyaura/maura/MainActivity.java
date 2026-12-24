@@ -99,7 +99,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(s, s, Gravity.BOTTOM | Gravity.RIGHT);
     p.setMargins(0, 0, s / 4, s / 4);
     area.addView(mic, p);
-    mic.setOnClickListener(v -> openTalk());
+    mic.setVisibility(View.GONE);
     sky().idleOrb();
     mic.setOnLongClickListener(v -> { askKey(); return true; });
     mic.setTextSize(24);
@@ -522,6 +522,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       else msg("Nahi bheja");
       return;
     }
+    if (sky != null && sky.running && has(s, "रुको", "रोको", "ruko", "band", "बंद", "stop", "स्टॉप")) { sky.stop(); return; }
     if ((has(s, "माइक", "mic", "मैक") && has(s, "बंद", "band", "off", "ऑफ")) || s.equals("बंद करो") || s.equals("रुको") || s.equals("stop") || s.equals("स्टॉप")) { stop(); return; }
     if (has(s, "sky band", "sky stop", "sky ruko")) { sky().stop(); return; }
     if (s.startsWith("sky ")) { sky().start(t.substring(4)); return; }
@@ -534,7 +535,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
     boolean writing = s.startsWith("लिखो ") || s.startsWith("likho ") || s.startsWith("टाइप करो ") || s.startsWith("type ");
-    if (!fromAi && !writing && !key().isEmpty() && s.split("\\s+").length > 3) { ai(t); return; }
+    if (!fromAi && !writing && !key().isEmpty() && s.split("\\s+").length > 3) { sky().start(t); return; }
     for (String k : new String[]{"लिखो ", "likho ", "टाइप करो ", "type "})
       if (s.startsWith(k)) { type(s.substring(k.length())); return; }
     for (String k : new String[]{"सर्च करो ", "सर्च ", "search ", "खोजो "})
@@ -586,7 +587,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       if (home && has(s, "पढ़ाई", "padhai", "study")) { js("setMode('padhai')"); return; }
       if (home && has(s, "चिल", "chill")) { js("setMode('chill')"); return; }
     }
-    if (!fromAi && !key().isEmpty()) ai(t); else search(t);
+    if (!fromAi && !key().isEmpty()) sky().start(t); else search(t);
   }
 
   void toggle() {
@@ -632,7 +633,7 @@ public class MainActivity extends Activity implements RecognitionListener {
   public void onError(int e) { if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) stop(); else next(); }
   public void onReadyForSpeech(Bundle b) {}
   public void onBeginningOfSpeech() {}
-  public void onRmsChanged(float v) {}
+  public void onRmsChanged(float v) { if (sky != null && sky.orb != null) sky.orb.setLevel(v); }
   public void onBufferReceived(byte[] b) {}
   public void onEndOfSpeech() {}
   public void onPartialResults(Bundle b) {}

@@ -41,44 +41,45 @@ class Sky {
   static class SkyOrb extends View {
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     final long t0 = SystemClock.uptimeMillis();
-    boolean listening = false;
+    volatile boolean listening = false, busy = false;
+    volatile float level = 0f, shown = 0f;
+    static final int[] SIRI = {0xFF00E5FF, 0xFF7C4DFF, 0xFFFF2BD6, 0xFF00E5FF};
     SkyOrb(Context c) { super(c); }
+    void setLevel(float rms) { level = Math.max(0f, Math.min(1f, (rms + 2f) / 12f)); }
     @Override protected void onDraw(Canvas c) {
       float t = (SystemClock.uptimeMillis() - t0) / 1000f;
       float cx = getWidth() / 2f, cy = getHeight() / 2f;
-      float r = Math.min(getWidth(), getHeight()) * 0.26f;
-      float pulse = 1f + 0.06f * (float) Math.sin(t * 3);
-      if (listening) {
-        cx += (float) Math.sin(t * 45) * r * 0.07f;
-        cy += (float) Math.cos(t * 39) * r * 0.07f;
-        pulse = 1.08f + 0.12f * (float) Math.sin(t * 14);
-      }
+      float base = Math.min(getWidth(), getHeight()) * 0.2f;
+      float target = listening ? level : busy ? 0.4f + 0.2f * (float) Math.sin(t * 4f) : 0.06f + 0.04f * (float) Math.sin(t * 1.5f);
+      shown += (target - shown) * 0.25f;
+      float spin = busy ? 220f : 50f;
       p.setStyle(Paint.Style.FILL);
-      p.setShader(new RadialGradient(cx, cy, r * 2f,
-          new int[]{0x887C2BFF, 0x33247CFF, 0x00000000},
-          new float[]{0.3f, 0.6f, 1f}, Shader.TileMode.CLAMP));
-      c.drawCircle(cx, cy, r * 2f, p);
-      p.setShader(new RadialGradient(cx - r * 0.3f, cy - r * 0.3f, r * pulse * 1.2f,
-          new int[]{0xFFFFFFFF, 0xFFB026FF, 0xFF3B1AA8},
-          new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-      c.drawCircle(cx, cy, r * pulse, p);
+      p.setShader(new RadialGradient(cx, cy, base * 2.4f, new int[]{0x6600E5FF, 0x227C4DFF, 0x00000000}, new float[]{0.2f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, base * 2.4f, p);
       p.setShader(null);
-      RectF rect = new RectF(cx - r * 1.35f, cy - r * 1.35f, cx + r * 1.35f, cy + r * 1.35f);
       p.setStyle(Paint.Style.STROKE);
       p.setStrokeCap(Paint.Cap.ROUND);
-      p.setStrokeWidth(r * 0.12f);
-      p.setColor(0xFFFF2BD6);
-      float base = (t * 180f) % 360f;
-      c.drawArc(rect, base, 110f, false, p);
-      c.drawArc(rect, base + 180f, 70f, false, p);
-      float ang = t * 2.2f;
+      for (int k = 0; k < 3; k++) {
+        float wave = 1f + (0.15f + 0.8f * shown) * 0.4f * (float) Math.sin(t * (3f + k * 1.3f) + k * 2f);
+        float rr = base * (1.25f + 0.18f * k) * wave;
+        SweepGradient sg = new SweepGradient(cx, cy, SIRI, null);
+        Matrix mx = new Matrix();
+        mx.setRotate(t * spin * (k % 2 == 0 ? 1f : -0.7f) + k * 40f, cx, cy);
+        sg.setLocalMatrix(mx);
+        p.setShader(sg);
+        p.setStrokeWidth(base * (0.16f - 0.03f * k));
+        c.drawCircle(cx, cy, rr, p);
+      }
+      p.setShader(null);
       p.setStyle(Paint.Style.FILL);
+      p.setShader(new RadialGradient(cx - base * 0.3f, cy - base * 0.3f, base * 1.4f, new int[]{0xFFFFFFFF, 0xFF7C4DFF, 0xFF1A0B33}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+      c.drawCircle(cx, cy, base * (1f + 0.12f * shown), p);
+      p.setShader(null);
       p.setColor(0xFFFFFFFF);
-      c.drawCircle(cx + (float) Math.cos(ang) * r * 1.35f, cy + (float) Math.sin(ang) * r * 1.35f, r * 0.14f, p);
-      p.setTextSize(r * 1.1f);
+      p.setTextSize(base * 1.05f);
       p.setTextAlign(Paint.Align.CENTER);
       p.setFakeBoldText(true);
-      c.drawText("S", cx, cy + r * 0.38f, p);
+      c.drawText("S", cx, cy + base * 0.36f, p);
       postInvalidateOnAnimation();
     }
   }
@@ -110,6 +111,7 @@ class Sky {
     goal = g;
     steps = 0;
     running = true;
+    if (orb != null) orb.busy = true;
     w = m.web();
     showStop();
     showLive("Sky shuru: " + g);
@@ -123,6 +125,7 @@ class Sky {
 
   void finish(String msg) {
     running = false;
+    if (orb != null) orb.busy = false;
     hideStop();
     hideLive();
     hideOrb();
@@ -253,6 +256,7 @@ class Sky {
     lp.setMargins(m.px(10), 0, 0, m.px(16));
     ((FrameLayout) m.holder.getParent()).addView(orb, lp);
     orb.setOnClickListener(v -> tap());
+    orb.setOnLongClickListener(v -> { m.askKey(); return true; });
     orb.setAlpha(0.6f);
   }
   void tap() {
