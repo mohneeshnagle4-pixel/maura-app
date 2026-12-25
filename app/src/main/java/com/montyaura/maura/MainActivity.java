@@ -445,6 +445,40 @@ public class MainActivity extends Activity implements RecognitionListener {
   Sky sky;
   Sky sky() { if (sky == null) sky = new Sky(this); return sky; }
   boolean fromAi = false;
+  boolean localCmd(String s) {
+    if (s.length() > 40) return false;
+    String[][] sites = {
+      {"youtube,यूट्यूब,yt", "https://m.youtube.com"},
+      {"google,गूगल", "https://www.google.com"},
+      {"instagram,इंस्टा", "https://www.instagram.com"},
+      {"wikipedia,विकिपीडिया", "https://www.wikipedia.org"},
+      {"gmail,जीमेल", "https://mail.google.com"},
+      {"amazon,अमेज़न,अमेजन", "https://www.amazon.in"},
+      {"flipkart,फ्लिपकार्ट", "https://www.flipkart.com"}
+    };
+    if (has(s, "kholo", "खोलो", "kholna", "खोलना", "open", "जाओ", "jao")) {
+      for (String[] site : sites)
+        for (String k : site[0].split(","))
+          if (s.contains(k)) { web().loadUrl(site[1]); msg(k + " khul raha hai"); return true; }
+    }
+    if (has(s, "scroll", "स्क्रॉल", "neeche", "नीचे")) { swipe(0.7f, 0.5f); return true; }
+    if (has(s, "upar", "ऊपर")) { swipe(0.3f, 0.5f); return true; }
+    if (has(s, "back", "वापस", "पीछे", "बैक")) { if (web().canGoBack()) web().goBack(); return true; }
+    if (has(s, "forward", "आगे")) { if (web().canGoForward()) web().goForward(); return true; }
+    if (has(s, "refresh", "रिफ्रेश", "reload", "रीलोड")) { web().reload(); return true; }
+    if (has(s, "naya tab", "नया टैब", "new tab")) { if (tabs.size() < MAX) newTab(HOME); return true; }
+    if (has(s, "time", "समय", "टाइम")) { msg(new java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH).format(new java.util.Date())); return true; }
+    if (has(s, "date", "तारीख", "डेट")) { msg(new java.text.SimpleDateFormat("dd MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())); return true; }
+    if (has(s, "battery", "बैटरी")) {
+      Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+      if (bi != null) {
+        int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), sc = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        msg("Battery " + (lv * 100 / sc) + "%");
+      }
+      return true;
+    }
+    return false;
+  }
   String key() { return getSharedPreferences("m", 0).getString("k", ""); }
   void askKey() {
     if (on) stop();
@@ -531,6 +565,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       String d = s.replaceAll("\\D", "");
       if (!d.isEmpty()) { sky().openLink(Integer.parseInt(d)); return; }
     }
+    if (localCmd(s)) return;
     if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
