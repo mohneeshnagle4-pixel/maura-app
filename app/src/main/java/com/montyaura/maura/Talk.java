@@ -72,16 +72,13 @@ class Talk implements RecognitionListener {
   LinearLayout chat;
   ScrollView scroll;
   JSONArray history = new JSONArray();
-  boolean busy = false, closed = false;
+  boolean busy = false, closed = false, ttsReady = false;
   int turn = 0;
 
   int dp(int v) { return (int) (v * m.getResources().getDisplayMetrics().density); }
 
   void mute(boolean on) {
-    int cmd = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
-    try { if (!on || dlg == null || dlg.isShowing()) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, cmd, 0); } catch (Exception e) {}
-    try { am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, cmd, 0); } catch (Exception e) {}
-    try { am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, cmd, 0); } catch (Exception e) {}
+    // Do not mute STREAM_MUSIC: Android TTS uses this audio stream.
   }
 
   Talk(MainActivity a) {
@@ -153,8 +150,14 @@ class Talk implements RecognitionListener {
     sr.setRecognitionListener(this);
     tts = new TextToSpeech(m, code -> {
       if (code == TextToSpeech.SUCCESS) {
-        tts.setLanguage(new java.util.Locale("hi", "IN"));
+        int lang = tts.setLanguage(new java.util.Locale("hi", "IN"));
+        ttsReady = lang != TextToSpeech.LANG_MISSING_DATA
+                && lang != TextToSpeech.LANG_NOT_SUPPORTED;
         tts.setSpeechRate(1.05f);
+        if (ttsReady) h.post(() -> {
+          if (!closed && !busy) listen();
+        });
+        else m.msg("Hindi voice available nahi hai");
       } else m.msg("Awaaz engine nahi chala");
     });
     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -174,7 +177,7 @@ class Talk implements RecognitionListener {
 
   void listen() {
     h.removeCallbacks(again);
-    if (closed || busy || tts.isSpeaking()) return;
+    if (closed || busy || tts == null || !ttsReady || tts.isSpeaking()) return;
     orb.mode = 1;
     status.setText("Sun raha hoon...");
     mute(true); // no start/stop beep
