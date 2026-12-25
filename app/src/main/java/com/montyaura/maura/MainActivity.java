@@ -532,7 +532,7 @@ public class MainActivity extends Activity implements RecognitionListener {
       if (!d.isEmpty()) { sky().openLink(Integer.parseInt(d)); return; }
     }
     if (localCmd(s, t)) return;
-\1 { msg("Samajh nahi aaya"); return; }
+    if (s.equals("none")) { msg("Samajh nahi aaya"); return; }
     if (s.startsWith("yt ")) { web().loadUrl("https://m.youtube.com/results?search_query=" + android.net.Uri.encode(s.substring(3))); return; }
     if (s.length() < 28 && has(s, "desktop", "डेस्कटॉप") && has(s, "mode", "मोड")) { desktop(); return; }
     boolean writing = s.startsWith("लिखो ") || s.startsWith("likho ") || s.startsWith("टाइप करो ") || s.startsWith("type ");
@@ -678,7 +678,8 @@ public class MainActivity extends Activity implements RecognitionListener {
   }
   void hear() {
     if (!on) return;
-\1    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);\n    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
     sr.cancel();
     sr.startListening(i);
