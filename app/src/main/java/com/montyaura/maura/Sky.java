@@ -174,7 +174,47 @@ class Sky {
     } catch (Exception e) { return null; }
   }
 
+  java.util.ArrayDeque<JSONObject> queue = new java.util.ArrayDeque<>();
   void act(String raw) {
+    if (!running) return;
+    if (!queue.isEmpty()) { runOne(queue.poll()); return; }
+    if (raw == null) { finish("Gemini se jawab nahi aaya"); return; }
+    try {
+      int a = raw.indexOf('['), b = raw.lastIndexOf(']');
+      if (a >= 0 && b > a) {
+        JSONArray arr = new JSONArray(raw.substring(a, b + 1));
+        for (int i = 0; i < arr.length(); i++) queue.add(arr.getJSONObject(i));
+        if (!queue.isEmpty()) { runOne(queue.poll()); return; }
+      }
+    } catch (Exception e) {}
+    runOne(parseOne(raw));
+  }
+  JSONObject parseOne(String raw) {
+    try {
+      int a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+      return new JSONObject(raw.substring(a, b + 1));
+    } catch (Exception e) { return null; }
+  }
+  void runOne(JSONObject j) {
+    if (j == null) { finish("Samajh nahi aaya, dobara koshish karein"); return; }
+    String action = j.optString("action", "done");
+    String say = j.optString("say", "");
+    if (action.equals("done")) { finish(say.isEmpty() ? "Ho gaya" : say); return; }
+    steps++;
+    if (!say.isEmpty()) showLive("Goal: " + goal + "\nStep " + steps + "/" + MAX_STEPS + ": " + say);
+    int id = j.optInt("id", -1);
+    String text = j.optString("text", "");
+    String js;
+    if (action.equals("type")) js = typeJs(id, text);
+    else if (action.equals("scroll")) js = scrollJs(text.equals("up") ? -1 : 1);
+    else js = clickJs(id);
+    w.evaluateJavascript(js, r -> {
+      if (!running) return;
+      String res = r == null ? "" : r.replace("\"", "");
+      if (res.equals("SENSITIVE")) { finish("Ye step sensitive hai, aap khud kariye"); return; }
+      h.postDelayed(this::step, res.equals("miss") ? 200 : 400);
+    });
+  }
     if (!running) return;
     if (raw == null) { finish("Gemini se jawab nahi aaya"); return; }
     JSONObject j;
