@@ -616,8 +616,15 @@ public class MainActivity extends Activity implements RecognitionListener {
     breathe();
     msg("Mic off");
   }
+  void quietBeep(boolean q) {
+    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    int c = q ? android.media.AudioManager.ADJUST_MUTE : android.media.AudioManager.ADJUST_UNMUTE;
+    try { am.adjustStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, c, 0); } catch (Exception e) {}
+    try { am.adjustStreamVolume(android.media.AudioManager.STREAM_SYSTEM, c, 0); } catch (Exception e) {}
+  }
   void hear() {
     if (!on) return;
+    quietBeep(true);
     Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
