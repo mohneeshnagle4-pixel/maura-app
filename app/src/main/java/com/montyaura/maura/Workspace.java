@@ -25,6 +25,7 @@ public class Workspace extends Activity {
     EditText address;
     ArrayList<WebView> tabs = new ArrayList<>();
     int currentTab = 0;
+    boolean inBrowser = false;
 
     TextView status;
 
@@ -72,6 +73,7 @@ public class Workspace extends Activity {
     }
 
     void home() {
+        inBrowser = false;
         root = column();
         root.setPadding(18, 20, 18, 15);
         root.setBackgroundColor(bg);
@@ -201,6 +203,7 @@ public class Workspace extends Activity {
     }
 
     void openBrowser() {
+        inBrowser = true;
         root.removeAllViews();
 
         LinearLayout layout = column();
@@ -260,7 +263,18 @@ public class Workspace extends Activity {
 
         back.setOnClickListener(v -> home());
 
-        createTab("https://example.com");
+        if (tabs.isEmpty()) createTab("https://example.com");
+        else showTab(currentTab);
+    }
+
+    void showTab(int i) {
+        currentTab = i;
+        browser = tabs.get(i);
+        if (browser.getParent() != null)
+            ((ViewGroup) browser.getParent()).removeView(browser);
+        content.removeAllViews();
+        content.addView(browser, new FrameLayout.LayoutParams(-1, -1));
+        address.setText(browser.getUrl());
     }
 
     void createTab(String url) {
@@ -313,16 +327,7 @@ public class Workspace extends Activity {
 
         new AlertDialog.Builder(this)
             .setTitle("M-AURA TABS")
-            .setItems(names, (dialog, which) -> {
-                currentTab = which;
-                content.removeAllViews();
-                browser = tabs.get(which);
-
-                content.addView(browser,
-                    new FrameLayout.LayoutParams(-1, -1));
-
-                address.setText(browser.getUrl());
-            })
+            .setItems(names, (dialog, which) -> showTab(which))
             .setNegativeButton("Close", null)
             .show();
     }
@@ -349,12 +354,21 @@ public class Workspace extends Activity {
 
         super.onActivityResult(requestCode, resultCode, data);
 
+        if (requestCode == 103) {
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> r = data.getStringArrayListExtra(
+                    android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) runVoice(r.get(0));
+            }
+            return;
+        }
+
         if (resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
 
             if (uri != null) {
                 Intent open = new Intent(Intent.ACTION_VIEW);
-                open.setDataAndType(uri, "*/*");
+                open.setDataAndType(uri, getContentResolver().getType(uri));
                 open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
                 try {
@@ -366,6 +380,20 @@ public class Workspace extends Activity {
                 }
             }
         }
+    }
+
+    boolean has(String s, String... words) {
+        for (String w : words) if (s.contains(w)) return true;
+        return false;
+    }
+
+    void runVoice(String said) {
+        String c = said.toLowerCase(Locale.ROOT);
+        if (has(c, "pdf", "पीडीएफ", "document", "डॉक्यूमेंट")) openDocuments();
+        else if (has(c, "file", "फाइल", "फ़ाइल")) openFiles();
+        else if (has(c, "browser", "ब्राउज़र", "ब्राउजर", "tab", "टैब")) openBrowser();
+        else Toast.makeText(this, "Samajh nahi aaya: " + said,
+            Toast.LENGTH_LONG).show();
     }
 
     void aiWorkspace() {
@@ -402,7 +430,9 @@ public class Workspace extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (browser != null && browser.canGoBack()) {
+        if (!inBrowser) {
+            finish();
+        } else if (browser != null && browser.canGoBack()) {
             browser.goBack();
         } else {
             home();
