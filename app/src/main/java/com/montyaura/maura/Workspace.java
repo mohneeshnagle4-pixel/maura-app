@@ -358,7 +358,7 @@ public class Workspace extends Activity {
             if (resultCode == RESULT_OK && data != null) {
                 ArrayList<String> r = data.getStringArrayListExtra(
                     android.speech.RecognizerIntent.EXTRA_RESULTS);
-                if (r != null && !r.isEmpty()) runVoice(r.get(0));
+                if (r != null && !r.isEmpty()) runVoice(android.text.TextUtils.join(" ", r));
             }
             return;
         }
@@ -388,7 +388,7 @@ public class Workspace extends Activity {
     }
 
     void runVoice(String said) {
-        String c = said.toLowerCase(Locale.ROOT);
+        Toast.makeText(this, "Suna: " + said, Toast.LENGTH_LONG).show(); String c = java.text.Normalizer.normalize(said.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replace(String.valueOf((char) 0x093c), "").replace('ऍ', 'ए').replaceAll("[ .]", "");
         if (has(c, "pdf", "पीडीएफ", "document", "डॉक्यूमेंट")) openDocuments();
         else if (has(c, "file", "फाइल", "फ़ाइल")) openFiles();
         else if (has(c, "browser", "ब्राउज़र", "ब्राउजर", "tab", "टैब")) openBrowser();
