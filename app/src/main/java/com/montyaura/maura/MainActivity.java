@@ -87,6 +87,19 @@ public class MainActivity extends Activity implements RecognitionListener {
       go(urlBar.getText().toString());
       return true;
     });
+    Button workspaceBtn = new Button(this);
+    workspaceBtn.setText("W");
+    workspaceBtn.setTextColor(0xFFFFFFFF);
+    workspaceBtn.setTextSize(14);
+    workspaceBtn.setAllCaps(false);
+    workspaceBtn.setPadding(0, 0, 0, 0);
+    workspaceBtn.setStateListAnimator(null);
+    workspaceBtn.setBackground(glow(0xFF18233E, 0xFF101426, px(18)));
+    workspaceBtn.setOnClickListener(v ->
+        startActivity(new Intent(MainActivity.this, Workspace.class))
+    );
+    nav.addView(workspaceBtn, new LinearLayout.LayoutParams(px(40), px(40)));
+
     nav.addView(urlBar, new LinearLayout.LayoutParams(0, px(40), 1));
     root.addView(nav);
     root.addView(sc);
