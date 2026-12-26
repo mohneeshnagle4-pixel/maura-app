@@ -38,6 +38,10 @@ public class Workspace extends Activity {
         home();
     }
 
+    int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
     GradientDrawable shape(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -94,7 +98,7 @@ public class Workspace extends Activity {
         TextView heading = text("Your Workspace", 23, Color.WHITE);
         heading.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams hp =
-            new LinearLayout.LayoutParams(-1, 65);
+            new LinearLayout.LayoutParams(-1, -2);
         page.addView(heading, hp);
 
         status = text("● SYSTEM READY", 12, 0xFF50E6B0);
@@ -136,7 +140,7 @@ public class Workspace extends Activity {
         );
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp =
-            new LinearLayout.LayoutParams(-1, 75);
+            new LinearLayout.LayoutParams(-1, dp(60));
         page.addView(footer, fp);
 
         scroll.addView(page);
@@ -151,7 +155,7 @@ public class Workspace extends Activity {
         t.setTypeface(null, Typeface.BOLD);
 
         LinearLayout.LayoutParams p =
-            new LinearLayout.LayoutParams(-1, 55);
+            new LinearLayout.LayoutParams(-1, dp(44));
 
         page.addView(t, p);
     }
@@ -165,14 +169,14 @@ public class Workspace extends Activity {
         box.setBackground(shape(card, 22));
 
         LinearLayout.LayoutParams bp =
-            new LinearLayout.LayoutParams(-1, 90);
-        bp.setMargins(0, 0, 0, 12);
+            new LinearLayout.LayoutParams(-1, -2);
+        bp.setMargins(0, 0, 0, dp(10));
 
         TextView symbol = text(icon, 27, Color.WHITE);
         symbol.setGravity(Gravity.CENTER);
 
         LinearLayout.LayoutParams ip =
-            new LinearLayout.LayoutParams(55, -1);
+            new LinearLayout.LayoutParams(dp(48), -2);
         box.addView(symbol, ip);
 
         LinearLayout details = column();
@@ -207,7 +211,7 @@ public class Workspace extends Activity {
 
         TextView back = text("‹", 30, Color.WHITE);
         top.addView(back,
-            new LinearLayout.LayoutParams(45, 48));
+            new LinearLayout.LayoutParams(dp(45), dp(48)));
 
         address = new EditText(this);
         address.setSingleLine(true);
@@ -219,7 +223,7 @@ public class Workspace extends Activity {
         address.setBackground(shape(card, 15));
 
         top.addView(address,
-            new LinearLayout.LayoutParams(0, 48, 1));
+            new LinearLayout.LayoutParams(0, dp(48), 1));
 
         TextView go = text("GO", 14, 0xFF75A9FF);
         go.setPadding(12, 0, 8, 0);
