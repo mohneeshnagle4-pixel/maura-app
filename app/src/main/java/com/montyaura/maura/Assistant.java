@@ -43,6 +43,10 @@ public class Assistant extends Activity {
         tool(tools, "Code check", () -> ask("Is code ko analyse karo: errors, risks aur sudhaar batao."));
         tool(tools, "Save", () -> save());
         root.addView(tools);
+        LinearLayout more = new LinearLayout(this);
+        tool(more, "📊 YouTube Studio screenshot analyse", () ->
+            ask("Ye YouTube Studio ka screenshot hai. Dikh rahe numbers padh kar batao kya accha hai, kya kamzor hai aur agle 5 kadam. Jo na dikhe use mat banao."));
+        root.addView(more);
 
         scroll = new ScrollView(this);
         chat = new LinearLayout(this);
@@ -173,14 +177,15 @@ public class Assistant extends Activity {
                 while ((n = in.read(chunk)) > 0 && buf.size() <= MAX_BYTES) buf.write(chunk, 0, n);
                 String low = name.toLowerCase();
                 String type = String.valueOf(getContentResolver().getType(uri));
+                boolean pdf = low.endsWith(".pdf") || type.equals("application/pdf");
                 if (buf.size() > MAX_BYTES) problem = "File 4 MB se badi hai";
-                else if (low.endsWith(".pdf") || type.equals("application/pdf"))
+                else if (pdf || type.startsWith("image/"))
                     part = new JSONObject().put("inline_data", new JSONObject()
-                        .put("mime_type", "application/pdf")
+                        .put("mime_type", pdf ? "application/pdf" : type)
                         .put("data", android.util.Base64.encodeToString(buf.toByteArray(), android.util.Base64.NO_WRAP)));
                 else if (type.startsWith("text/") || low.matches(".*\\.(txt|md|java|kt|xml|json|gradle|py|js|html|css|yml|csv)"))
                     part = new JSONObject().put("text", "File " + name + ":\n" + buf.toString("UTF-8"));
-                else problem = "Sirf PDF, text ya code file chalegi";
+                else problem = "Sirf PDF, photo, text ya code file chalegi";
             } catch (Exception e) {}
             final JSONObject done = part;
             final String err = problem;
