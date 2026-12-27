@@ -12,5 +12,8 @@
       </intent-filter>
     </activity>
     <activity android:name=".Workspace" android:exported="false" />
+    <activity android:name=".Assistant" android:exported="false"
+      android:configChanges="orientation|screenSize|keyboardHidden"
+      android:windowSoftInputMode="adjustResize" />
   </application>
 </manifest>

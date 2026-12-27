@@ -121,6 +121,10 @@ public class Workspace extends Activity {
         pp.setMargins(0, dp(18), 0, dp(12));
         page.addView(pilot, pp);
 
+        LinearLayout ai = row();
+        tile(ai, "✦", "AI Assistant: PDF, code, document",
+            () -> startActivity(new Intent(this, Assistant.class)));
+        page.addView(ai);
         LinearLayout one = row();
         tile(one, "🌐", "Browser", () -> openBrowser());
         tile(one, "📁", "Files", () -> openFiles());
