@@ -86,20 +86,7 @@ class Sky {
 
   TextView live;
   void showLive(String t) {
-    if (live == null) {
-      live = new TextView(m);
-      live.setTextColor(0xFFFFFFFF);
-      live.setTextSize(14);
-      live.setPadding(m.px(12), m.px(8), m.px(12), m.px(8));
-      live.setBackground(m.glow(0xFF17265B, 0xFF1A0B33, m.px(16)));
-      live.setElevation(m.px(10));
-      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-      lp.setMargins(m.px(8), m.px(6), m.px(120), 0);
-      ((FrameLayout) m.holder.getParent()).addView(live, lp);
-    }
-    live.setText(t);
     showOrb();
-    live.setVisibility(View.VISIBLE);
   }
   void hideLive() {
     hideOrb();

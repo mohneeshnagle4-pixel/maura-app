@@ -186,8 +186,8 @@ class Talk implements RecognitionListener {
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
     i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
     i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
-    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
+    i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
     sr.cancel();
     sr.startListening(i);
   }
@@ -239,7 +239,7 @@ class Talk implements RecognitionListener {
         JSONArray all = new JSONArray();
         for (int i = Math.max(0, history.length() - 12); i < history.length(); i++) all.put(history.get(i));
         all.put(user);
-        JSONObject rules = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "You are M-AURA, a voice assistant on a call, controlling a phone browser. If the user asks you to DO something in the browser, reply with ONLY: CMD: followed by exactly one command. Allowed commands: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send. N is a digit. Otherwise just talk: reply in simple Hindi or Hinglish, matching the user, in at most 3 short sentences. No markdown or emoji. For live news, weather, prices or scores use CMD: search WORDS.")));
+        JSONObject rules = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "You are M-AURA, a voice assistant on a call, controlling a phone browser. If the user asks you to DO something in the browser, reply with ONLY: CMD: followed by exactly one command. Allowed commands: youtube, shorts, insta, reel, google, home, back, forward, refresh, niche, upar, next, previous, play, pause, zoom in, zoom out, copy, paste, naya tab, tab N, tab N band, yt WORDS (search inside YouTube), search WORDS (web search), WORDS dabao (click a button), likho TEXT, send. N is a digit. Use CMD only when the request is clear. If the words are unclear or incomplete, do not guess; ask the user to repeat. Otherwise just talk: reply in simple Hindi or Hinglish, matching the user, in at most 3 short sentences. No markdown or emoji. For live news, weather, prices or scores use CMD: search WORDS.")));
         JSONObject cfg = new JSONObject().put("maxOutputTokens", 160).put("temperature", 0.6);
         JSONObject body = new JSONObject().put("system_instruction", rules).put("contents", all).put("generationConfig", cfg);
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
@@ -299,6 +299,25 @@ class Talk implements RecognitionListener {
     m.talk = null;
   }
 
+  static String quick(String said) {
+    String s = java.text.Normalizer.normalize(said.toLowerCase(), java.text.Normalizer.Form.NFD)
+        .replace(String.valueOf((char) 0x093c), "");
+    String skip = " खोलो खोलें खोलूं खोलूँ खोल दो दे कर करो ओपन open kholo kholen khol do karo please प्लीज जरा ";
+    StringBuilder k = new StringBuilder();
+    for (String w : s.split("[ .,!?।]+"))
+      if (!w.isEmpty() && !skip.contains(" " + w + " ")) k.append(w);
+    switch (k.toString()) {
+      case "youtube": case "यूट्यूब": case "यूटयूब": return "youtube";
+      case "google": case "गूगल": return "google";
+      case "instagram": case "insta": case "इंस्टाग्राम": case "इंस्टा": return "insta";
+      case "home": case "होम": return "home";
+      case "back": case "पीछे": case "वापस": return "back";
+      case "niche": case "नीचे": return "niche";
+      case "upar": case "ऊपर": return "upar";
+      default: return null;
+    }
+  }
+
   public void onResults(Bundle b) {
     ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
     if (closed || busy || r == null || r.isEmpty()) { resume(150); return; }
@@ -309,6 +328,8 @@ class Talk implements RecognitionListener {
     if (!sk.equals(t)) { dlg.hide(); m.sky().start(sk); return; }
     if (l.startsWith("link") || l.startsWith("लिंक")) { m.command(t); resume(150); return; }
     if (m.confirm) { m.command(t); resume(150); return; }
+    String q = quick(l);
+    if (q != null) { bubble(t, true); runCmd(q); return; }
     ask(t);
   }
   public void onPartialResults(Bundle b) {
