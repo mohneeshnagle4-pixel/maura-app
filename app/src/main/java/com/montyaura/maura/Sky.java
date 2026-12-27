@@ -11,8 +11,9 @@ import org.json.*;
 class Sky {
   static final int MAX_STEPS = 30;
   static final String MODEL = "gemini-3.5-flash-lite";
-  static final String SENS = "send|bhej|delete|hatao|publish|pay|buy|checkout|submit|confirm|sign ?in|log ?in|password|bank|purchase|order";
-  static final String SNAP = "(function(){var out=[],n=0;var els=document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]');for(var i=0;i<els.length&&n<60;i++){var e=els[i];var r=e.getBoundingClientRect();if(r.width<4||r.height<4||e.offsetParent===null)continue;e.setAttribute('data-sky',String(n));var t=(e.innerText||e.value||e.placeholder||e.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,80);out.push({id:n,tag:e.tagName.toLowerCase(),text:t});n++;}return JSON.stringify({title:document.title,url:location.href,els:out});})()";
+  static final String SENS = "send|bhej|delete|remove|hatao|publish|pay|transfer|buy|checkout|submit|confirm|sign ?in|log ?in|password|bank|purchase|order|भेज|खरीद|ख़रीद|भुगतान|पेमेंट|डिलीट|मिटा|हटा|ऑर्डर|पासवर्ड|लॉग ?इन|साइन ?इन|सबमिट|बैंक|पब्लिश";
+  // Never send typed values (passwords, OTP, personal text) to the AI. Only button labels use value.
+  static final String SNAP = "(function(){var out=[],n=0;var els=document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[contenteditable=true]');for(var i=0;i<els.length&&n<60;i++){var e=els[i];var r=e.getBoundingClientRect();if(r.width<4||r.height<4||e.offsetParent===null)continue;e.setAttribute('data-sky',String(n));var tg=e.tagName,tp=(e.type||'').toLowerCase();var lb=e.placeholder||e.getAttribute('aria-label')||e.name||'';var t;if(tg==='INPUT'&&(tp==='submit'||tp==='button'))t=e.value||lb;else if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.isContentEditable)t=lb;else t=e.innerText||lb;t=String(t).trim().replace(/\\s+/g,' ').slice(0,80);out.push({id:n,tag:tg.toLowerCase(),text:t});n++;}return JSON.stringify({title:document.title,url:location.href.split('?')[0].split('#')[0],els:out});})()";
 
   final MainActivity m;
   final Handler h = new Handler(Looper.getMainLooper());
@@ -191,7 +192,7 @@ class Sky {
 
   static String clickJs(int id) {
     return "(function(){var e=document.querySelector('[data-sky=\"" + id + "\"]');if(!e)return 'miss';"
-      + "var t=(e.innerText||e.value||e.getAttribute('aria-label')||'').toLowerCase();"
+      + "var t=[e.innerText,e.value,e.getAttribute('aria-label'),e.getAttribute('title')].join(' ').toLowerCase();"
       + "if(/" + SENS + "/i.test(t))return 'SENSITIVE';e.click();return 'ok';})()";
   }
 
@@ -245,6 +246,21 @@ class Sky {
     orb.setOnClickListener(v -> tap());
     orb.setOnLongClickListener(v -> { m.askKey(); return true; });
     orb.setAlpha(0.6f);
+    talkButton();
+  }
+  void talkButton() {
+    Button t = new Button(m);
+    t.setText("TALK");
+    t.setTextColor(0xFFFFFFFF);
+    t.setTextSize(13);
+    t.setAllCaps(false);
+    t.setStateListAnimator(null);
+    t.setPadding(0, 0, 0, 0);
+    t.setBackground(m.glow(0xFF247CFF, 0xFF8B42FF, m.px(20)));
+    t.setOnClickListener(v -> m.openTalk());
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(m.px(72), m.px(40), Gravity.BOTTOM | Gravity.LEFT);
+    lp.setMargins(m.px(16), 0, 0, m.px(108));
+    ((FrameLayout) m.holder.getParent()).addView(t, lp);
   }
   void tap() {
     m.toggle();
