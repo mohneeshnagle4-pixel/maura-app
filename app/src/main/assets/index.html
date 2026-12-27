@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M-AURA</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 18px 140px; background: #050c12; color: #eafffb; font-family: sans-serif; }
+  body.padhai { background: #07131f; }
+  body.chill { background: #170d24; }
+  h1 { margin: 24px 0 0; font-size: 40px; color: #00d6be; text-align: center; }
+  p { margin: 4px 0 22px; text-align: center; color: #7fa3a8; font-size: 12px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; padding: 14px 16px; border-radius: 18px; border: 1px solid #00d6be; background: #0e1d27; color: #fff; font-size: 16px; }
+  button { border: 0; border-radius: 18px; padding: 0 18px; background: #ffb02e; color: #050c12; font-size: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 22px; }
+  a { display: block; padding: 20px 4px; border-radius: 22px; background: #0e1d27; color: #fff; text-align: center; text-decoration: none; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>M-AURA</h1>
+  <p>MONTY AURA • PRODUCED BY MONTY</p>
+  <form action="https://duckduckgo.com/" method="get">
+    <input name="q" placeholder="M-AURA Search" required>
+    <button type="submit">→</button>
+  </form>
+  <div class="grid">
+    <a href="https://m.youtube.com">YouTube</a>
+    <a href="https://www.instagram.com">Instagram</a>
+    <a href="https://www.wikipedia.org">Wikipedia</a>
+    <a href="https://mail.google.com">Gmail</a>
+    <a href="https://www.amazon.in">Amazon</a>
+    <a href="https://www.flipkart.com">Flipkart</a>
+  </div>
+  <script>
+    function setMode(mode) { document.body.className = mode; }
+  </script>
+</body>
+</html>
