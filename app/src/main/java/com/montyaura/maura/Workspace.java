@@ -3,11 +3,11 @@ package com.montyaura.maura;
 import android.app.*;
 import android.os.*;
 import android.content.*;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.*;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.*;
 import android.widget.*;
 import java.util.*;
@@ -15,10 +15,8 @@ import java.util.*;
 public class Workspace extends Activity {
 
     static final String START = "https://duckduckgo.com";
-    int bg = Color.rgb(5, 12, 18);
-    int card = Color.rgb(14, 29, 39);
-    int teal = Color.rgb(0, 214, 190);
-    int amber = Color.rgb(255, 176, 46);
+    int bg = 0xFF000000;
+    int card = 0xE6111114;
 
     LinearLayout root;
     FrameLayout content;
@@ -26,7 +24,54 @@ public class Workspace extends Activity {
     EditText address;
     ArrayList<WebView> tabs = new ArrayList<>();
     int currentTab = 0;
+    int order = 0; // for one-by-one card animation
     boolean inBrowser = false;
+
+    // Moving stars with a soft glow that drifts behind the home screen.
+    static class Space extends View {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final float[][] stars = new float[70][3];
+        final long t0 = SystemClock.uptimeMillis();
+        RadialGradient glow;
+
+        Space(Context c) {
+            super(c);
+            Random r = new Random(7);
+            for (float[] s : stars) {
+                s[0] = r.nextFloat();
+                s[1] = r.nextFloat();
+                s[2] = 0.3f + r.nextFloat();
+            }
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            glow = new RadialGradient(0, 0, Math.max(1, w * 0.8f),
+                new int[]{0x556D5BFF, 0x22FF4D8D, 0x00000000},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float t = (SystemClock.uptimeMillis() - t0) / 1000f;
+            float w = getWidth(), h = getHeight();
+            c.save();
+            c.translate(w * (0.5f + 0.35f * (float) Math.sin(t * 0.3f)),
+                        h * (0.2f + 0.08f * (float) Math.cos(t * 0.4f)));
+            p.setShader(glow);
+            p.setAlpha(255);
+            c.drawCircle(0, 0, w * 0.8f, p);
+            c.restore();
+            p.setShader(null);
+            p.setColor(0xFFFFFFFF);
+            for (float[] s : stars) {
+                float y = (s[1] + t * 0.012f * s[2]) % 1f;
+                p.setAlpha((int) (90 + 80 * Math.sin(t * 2f * s[2] + s[0] * 10f)));
+                c.drawCircle(s[0] * w, y * h, s[2] * 2f, p);
+            }
+            postInvalidateOnAnimation();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,84 +114,105 @@ public class Workspace extends Activity {
         return l;
     }
 
+    // Slide up and fade in, one after another.
+    void enter(View v) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(40));
+        v.animate().alpha(1f).translationY(0).setStartDelay(70L * order++)
+            .setDuration(420).setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    // Shrinks a little while pressed.
+    void tap(View v, Runnable action) {
+        v.setOnTouchListener((x, e) -> {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN)
+                x.animate().scaleX(0.95f).scaleY(0.95f).setStartDelay(0).setDuration(90).start();
+            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)
+                x.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(160).start();
+            return false;
+        });
+        v.setOnClickListener(x -> action.run());
+    }
+
     void home() {
         inBrowser = false;
+        order = 0;
         root = column();
         root.setBackgroundColor(bg);
 
+        FrameLayout stack = new FrameLayout(this);
+        stack.addView(new Space(this), new FrameLayout.LayoutParams(-1, -1));
+
         ScrollView scroll = new ScrollView(this);
         LinearLayout page = column();
-        page.setPadding(dp(18), dp(22), dp(18), dp(18));
+        page.setPadding(dp(16), dp(28), dp(16), dp(18));
 
-        TextView brand = text("M-AURA", 32, teal);
+        TextView brand = text("M-AURA", 36, Color.WHITE);
         brand.setTypeface(null, Typeface.BOLD);
+        brand.setGravity(Gravity.CENTER);
         page.addView(brand);
-        page.addView(text("MONTY AURA  •  WORKSPACE", 11, 0xFF7FA3A8));
+        enter(brand);
+        TextView sub = text("MONTY AURA  •  PRODUCED BY MONTY", 11, 0xFF8E8E99);
+        sub.setGravity(Gravity.CENTER);
+        page.addView(sub);
+        enter(sub);
 
-        LinearLayout pilot = column();
-        pilot.setPadding(dp(16), dp(16), dp(16), dp(16));
-        GradientDrawable hero = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[]{0xFF0E3B43, 0xFF2A1E3F});
-        hero.setCornerRadius(dp(28));
-        hero.setStroke(dp(1), teal);
-        pilot.setBackground(hero);
-
-        TextView title = text("✦ AUTOPILOT", 18, amber);
-        title.setTypeface(null, Typeface.BOLD);
-        pilot.addView(title);
-        pilot.addView(text("Kaam likhiye, Sky browser mein karega", 12, 0xFFB9D3D6));
-
+        LinearLayout bar = row();
+        bar.setPadding(dp(16), dp(4), dp(6), dp(4));
+        GradientDrawable pill = shape(card, 30);
+        pill.setStroke(dp(1), 0xFF33333B);
+        bar.setBackground(pill);
         EditText goal = new EditText(this);
-        goal.setHint("Jaise: YouTube par lofi song chalao");
+        goal.setHint("M-AURA se kuch bhi karwao");
         goal.setTextColor(Color.WHITE);
-        goal.setHintTextColor(0xFF6F9096);
+        goal.setHintTextColor(0xFF6B6B75);
         goal.setTextSize(15);
-        goal.setMinLines(2);
-        goal.setGravity(Gravity.TOP);
-        goal.setPadding(dp(14), dp(10), dp(14), dp(10));
-        goal.setBackground(shape(bg, 16));
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
-        gp.setMargins(0, dp(12), 0, dp(10));
-        pilot.addView(goal, gp);
+        goal.setBackground(null);
+        bar.addView(goal, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView go = text("↑", 22, Color.BLACK);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(shape(Color.WHITE, 22));
+        tap(go, () -> autopilot(goal.getText().toString()));
+        bar.addView(go, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.setMargins(0, dp(24), 0, dp(16));
+        page.addView(bar, bp);
+        enter(bar);
 
-        TextView start = text("▶  START", 15, bg);
-        start.setTypeface(null, Typeface.BOLD);
-        start.setGravity(Gravity.CENTER);
-        start.setBackground(shape(amber, 16));
-        start.setOnClickListener(v -> autopilot(goal.getText().toString()));
-        pilot.addView(start, new LinearLayout.LayoutParams(-1, dp(48)));
-
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
-        pp.setMargins(0, dp(18), 0, dp(12));
-        page.addView(pilot, pp);
-
-        LinearLayout ai = row();
-        tile(ai, "✦", "AI Assistant: PDF, code, document",
-            () -> startActivity(new Intent(this, Assistant.class)));
-        page.addView(ai);
         LinearLayout one = row();
-        tile(one, "🌐", "Browser", () -> openBrowser());
-        tile(one, "📁", "Files", () -> openFiles());
+        tile(one, "✦", "AI Assistant", () -> startActivity(new Intent(this, Assistant.class)));
+        tile(one, "⚒", "App Maker", () -> startActivity(new Intent(this, AppMaker.class)));
         page.addView(one);
         LinearLayout two = row();
-        tile(two, "📄", "PDF", () -> openDocuments());
-        tile(two, "🎙", "Voice", () -> voiceControl());
+        tile(two, "📊", "YouTube Analyse", () -> {
+            Toast.makeText(this, "Studio ka screenshot 📎 File se jodo, phir analyse dabao", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, Assistant.class));
+        });
+        tile(two, "🌐", "Browser", () -> openBrowser());
         page.addView(two);
+        LinearLayout three = row();
+        tile(three, "📁", "Files", () -> openFiles());
+        tile(three, "🎙", "Voice", () -> voiceControl());
+        page.addView(three);
 
         scroll.addView(page);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        stack.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(stack, new LinearLayout.LayoutParams(-1, -1));
         setContentView(root);
     }
 
     void tile(LinearLayout line, String icon, String name, Runnable action) {
-        TextView t = text(icon + "\n" + name, 16, Color.WHITE);
+        TextView t = text(icon + "\n" + name, 15, Color.WHITE);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(shape(card, 24));
-        t.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(100), 1);
+        GradientDrawable d = shape(card, 24);
+        d.setStroke(dp(1), 0xFF26262D);
+        t.setBackground(d);
+        tap(t, action);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(104), 1);
         p.setMargins(dp(5), dp(5), dp(5), dp(5));
         line.addView(t, p);
+        enter(t);
     }
 
     void autopilot(String goal) {
@@ -161,7 +227,7 @@ public class Workspace extends Activity {
     void button(LinearLayout line, String label, Runnable action) {
         TextView t = text(label, 14, Color.WHITE);
         t.setPadding(dp(10), dp(12), dp(10), dp(12));
-        t.setOnClickListener(v -> action.run());
+        tap(t, action);
         line.addView(t);
     }
 
@@ -178,11 +244,11 @@ public class Workspace extends Activity {
         address = new EditText(this);
         address.setSingleLine(true);
         address.setTextColor(Color.WHITE);
-        address.setHintTextColor(0xFF6F9096);
+        address.setHintTextColor(0xFF6B6B75);
         address.setHint("Search or enter website");
         address.setTextSize(14);
         address.setPadding(dp(12), 0, dp(12), 0);
-        address.setBackground(shape(card, 16));
+        address.setBackground(shape(0xFF111114, 22));
         address.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         address.setOnEditorActionListener((v, id, e) -> {
             loadAddress();
@@ -204,6 +270,8 @@ public class Workspace extends Activity {
         content = new FrameLayout(this);
         layout.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(layout, new LinearLayout.LayoutParams(-1, -1));
+        order = 0;
+        enter(layout);
 
         if (tabs.isEmpty()) createTab(START);
         else showTab(currentTab);
@@ -329,6 +397,7 @@ public class Workspace extends Activity {
         if (shortCmd && has(c, "pdf", "पीडीएफ", "पीएफ", "pf", "document", "डॉक्यूमेंट")) openDocuments();
         else if (shortCmd && has(c, "file", "फाइल")) openFiles();
         else if (shortCmd && has(c, "browser", "ब्राउजर", "tab", "टैब")) openBrowser();
+        else if (shortCmd && has(c, "appmaker", "ऐपमेकर", "एपमेकर")) startActivity(new Intent(this, AppMaker.class));
         else autopilot(said);
     }
 
